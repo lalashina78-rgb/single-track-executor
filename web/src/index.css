@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --background: #f4efe5;
+  --foreground: #332c23;
+  --card: #fffdf8;
+  --card-foreground: #332c23;
+  --popover: #fffdf8;
+  --popover-foreground: #332c23;
+  --primary: #52603e;
+  --primary-foreground: #f8f4ea;
+  --secondary: #ebe3d3;
+  --secondary-foreground: #41382d;
+  --muted: #efe8dc;
+  --muted-foreground: #7a7062;
+  --accent: #f3ede1;
+  --accent-foreground: #41382d;
+  --destructive: #bb5e48;
+  --border: #ddd3c4;
+  --input: #ddd3c4;
+  --ring: #52603e;
+  --radius: 0.75rem;
+  --accent-strong: #c98558;
+
+  --font-sans: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
+    "Microsoft YaHei", sans-serif;
+  --font-mono: "SFMono-Regular", "Menlo", "Consolas", monospace;
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua",
+    "Source Han Serif SC", "Songti SC", serif;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border);
+  }
+  body {
+    background:
+      radial-gradient(circle at top left, rgba(109, 128, 88, 0.12), transparent 24%),
+      radial-gradient(circle at 85% 10%, rgba(201, 133, 88, 0.12), transparent 24%),
+      linear-gradient(180deg, #f8f4ec 0%, #f4efe5 54%, #f0eadf 100%);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+  }
+
+  body::before {
+    background-image: linear-gradient(
+      rgba(93, 84, 71, 0.04) 1px,
+      transparent 1px
+    );
+    background-size: 100% 34px;
+    content: "";
+    inset: 0;
+    opacity: 0.45;
+    pointer-events: none;
+    position: fixed;
+    z-index: -1;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  ::selection {
+    background: rgba(82, 96, 62, 0.16);
+    color: var(--foreground);
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
