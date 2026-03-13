@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,6 +29,7 @@ interface SettingsPageProps {
   onDeleteAction: (actionId: string) => void
   onSetImmediateAction: (actionId: string) => void
   onMoveAction: (actionId: string, direction: 'up' | 'down') => void
+  onResetSeedData: () => void
 }
 
 export function SettingsPage({
@@ -53,6 +54,7 @@ export function SettingsPage({
   onDeleteAction,
   onSetImmediateAction,
   onMoveAction,
+  onResetSeedData,
 }: SettingsPageProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
@@ -168,6 +170,32 @@ export function SettingsPage({
                 添加
               </Button>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-[28px] border-[#d8b8a8] bg-[linear-gradient(180deg,rgba(255,248,244,0.96),rgba(252,244,239,0.9))] shadow-[0_18px_60px_rgba(122,78,57,0.08)]">
+          <CardHeader className="space-y-2 pb-4">
+            <div className="flex items-center gap-2 text-[#8c5a46]">
+              <AlertTriangle className="h-4 w-4" />
+              <CardTitle className="text-lg">危险操作</CardTitle>
+            </div>
+            <p className="text-sm leading-7 text-[#8f6f62]">
+              这里只保留演示用途的重置入口。它会用 seed data 覆盖当前本地数据，不适合放在首页的主操作区。
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-lg text-sm leading-7 text-[#7e6155]">
+              如果你想回到可演示状态，再执行重置。真实使用时建议不要频繁触发这个动作。
+            </p>
+            <Button
+              className="rounded-full border-[#d8b8a8] bg-white/80 text-[#8c5a46] hover:bg-white"
+              onClick={onResetSeedData}
+              type="button"
+              variant="outline"
+            >
+              <RotateCcw className="h-4 w-4" />
+              重置 seed data
+            </Button>
           </CardContent>
         </Card>
       </div>

@@ -1,112 +1,108 @@
-import { BarChart3, CheckCircle2, Clock, Layers, Leaf, Settings2 } from 'lucide-react'
+import { BarChart3, CheckCircle2, Clock, Leaf, Settings2, Target } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatDateLabel, getWeeklyStats } from '@/features/executor/store'
+import {
+  formatDateLabel,
+  getWeeklyStats,
+  type ProgressBreakdownStats,
+} from '@/features/executor/store'
 import type { Goal, NextAction, ProgressLog } from '@/features/executor/types'
-import { cn } from '@/lib/utils'
 import { EmptyHint } from '../components/EmptyHint'
 import { StatBar } from '../components/StatBar'
 
 interface DashboardPageProps {
   mainGoal?: Goal
   immediateAction?: NextAction
+  followUpActions: NextAction[]
   maintainGoals: Goal[]
-  mainGoalActions: NextAction[]
   progressLogs: ProgressLog[]
+  historyStats: ProgressBreakdownStats
   weeklyStats: ReturnType<typeof getWeeklyStats>
   onOpenProgress: (prefillNote?: string) => void
   onNavigateSettings: () => void
-  onEditProgress: (log: ProgressLog) => void
 }
 
 export function DashboardPage({
   mainGoal,
   immediateAction,
+  followUpActions,
   maintainGoals,
-  mainGoalActions,
   progressLogs,
+  historyStats,
   weeklyStats,
   onOpenProgress,
   onNavigateSettings,
-  onEditProgress,
 }: DashboardPageProps) {
-  const recentLogs = progressLogs.slice(0, 5)
+  const recentLogs = progressLogs.slice(0, 2)
 
-  return (
-    <div className="grid gap-6 xl:grid-cols-[1.3fr_0.9fr]">
-      <div className="space-y-6">
-        <Card className="overflow-hidden rounded-[28px] border-none bg-[linear-gradient(180deg,rgba(78,93,61,0.96),rgba(97,111,78,0.92))] text-white shadow-[0_24px_80px_rgba(78,93,61,0.35)]">
-          <CardHeader className="space-y-4 pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Badge className="border-none bg-white/16 text-white" variant="outline">
-                当前主线
-              </Badge>
-              <span className="text-xs uppercase tracking-[0.24em] text-white/60">
-                学习主战场
-              </span>
-            </div>
+  if (!mainGoal) {
+    return (
+      <Card className="overflow-hidden rounded-[32px] border-none bg-[linear-gradient(180deg,rgba(78,93,61,0.96),rgba(97,111,78,0.92))] text-white shadow-[0_24px_80px_rgba(78,93,61,0.35)]">
+        <CardHeader className="space-y-4 pb-4">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/16 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white/76">
+            <Target className="h-4 w-4" />
+            首次启动路径
+          </div>
+          <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
             <div className="space-y-3">
               <CardTitle className="font-display text-3xl sm:text-4xl">
-                {mainGoal?.name ?? '先在设置页建立你的主线'}
+                先把本周唯一主线立起来。
               </CardTitle>
-              <div className="rounded-[24px] border border-white/12 bg-white/10 p-4 text-sm leading-7 text-white/82">
-                <p className="mb-1 text-xs uppercase tracking-[0.24em] text-white/55">
-                  当前阶段目标
-                </p>
-                <p>
-                  {mainGoal?.currentStage?.trim()
+              <p className="max-w-xl text-[15px] leading-7 text-white/84">
+                首页应该只服务一件事：让你不用重新想“我现在最该推进什么”。先把主线、阶段目标和动作补齐，后面的记录才有意义。
+              </p>
+            </div>
+
+            <div className="rounded-[24px] border border-white/14 bg-white/10 p-5">
+              <ol className="space-y-2 text-sm leading-7 text-white/84">
+                <li>1. 创建当前主线</li>
+                <li>2. 写下本阶段目标</li>
+                <li>3. 补 3-5 条下一步动作</li>
+              </ol>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Button
+            className="rounded-full border-white/20 bg-white/10 text-white hover:bg-white/15"
+            onClick={onNavigateSettings}
+            type="button"
+            variant="outline"
+          >
+            <Settings2 className="h-4 w-4" />
+            去完成设置
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1.18fr_0.82fr]">
+      <div className="space-y-6">
+        <Card className="rounded-[30px] border-white/70 bg-white/84 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
+          <CardContent className="space-y-6 p-7 sm:p-8">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start">
+              <div className="space-y-3">
+                <CardTitle className="font-display text-4xl text-primary sm:text-[44px] sm:leading-[1.08]">
+                  {mainGoal.name}
+                </CardTitle>
+                <p className="max-w-xl text-[15px] leading-7 text-muted-foreground">
+                  {mainGoal.currentStage?.trim()
                     ? mainGoal.currentStage
                     : '这一块还空着，建议先写一条本阶段要交付的结果。'}
                 </p>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-[1.1fr_0.9fr]">
-            <div className="rounded-[24px] bg-white/10 p-4">
-              <p className="mb-3 text-xs uppercase tracking-[0.22em] text-white/55">
-                立即行动
-              </p>
-              {immediateAction ? (
-                <div className="space-y-4">
-                  <p className="text-lg leading-8 text-white">{immediateAction.title}</p>
-                  <Button
-                    className="rounded-full bg-white px-5 text-primary hover:bg-white/90"
-                    onClick={() => onOpenProgress(immediateAction.title)}
-                    type="button"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    以这条开始记录
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <p className="text-sm leading-7 text-white/78">
-                    目前没有下一步动作。去设置页补充 3-5 条动作，让“今晚先做什么”变得可见。
-                  </p>
-                  <Button
-                    className="rounded-full border-white/20 bg-white/10 text-white hover:bg-white/15"
-                    onClick={onNavigateSettings}
-                    type="button"
-                    variant="outline"
-                  >
-                    <Settings2 className="h-4 w-4" />
-                    去补动作
-                  </Button>
-                </div>
-              )}
-            </div>
 
-            <div className="rounded-[24px] bg-[linear-gradient(180deg,rgba(246,241,232,0.96),rgba(247,244,238,0.82))] p-4 text-primary">
-              <p className="mb-3 text-xs uppercase tracking-[0.22em] text-primary/45">
-                本周观察
-              </p>
-              <div className="space-y-3">
-                <div className="flex items-end gap-2">
-                  <span className="font-display text-5xl">{weeklyStats.totalCount}</span>
-                  <span className="pb-2 text-sm text-primary/55">次推进</span>
+              <div className="rounded-[26px] border border-border/70 bg-[linear-gradient(180deg,rgba(249,245,237,1),rgba(243,238,228,1))] p-5 text-primary">
+                <div className="flex items-baseline gap-1 text-primary">
+                  <span className="text-base font-semibold">本周累计：</span>
+                  <span className="font-display text-[30px] leading-none">
+                    {weeklyStats.totalCount}次
+                  </span>
                 </div>
-                <div className="space-y-2 text-sm">
+                <div className="mt-4 space-y-2 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-primary/60">工作日</span>
                     <strong>{weeklyStats.weekdayCount}</strong>
@@ -116,154 +112,103 @@ export function DashboardPage({
                     <strong>{weeklyStats.weekendCount}</strong>
                   </div>
                 </div>
-                <Badge className="w-fit" variant={weeklyStats.statusVariant}>
-                  {weeklyStats.statusText}
-                </Badge>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="rounded-[30px] bg-[linear-gradient(180deg,rgba(78,93,61,0.96),rgba(97,111,78,0.92))] p-6 text-white shadow-[0_18px_60px_rgba(78,93,61,0.24)]">
+                {immediateAction ? (
+                  <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="max-w-xl space-y-1.5">
+                      <p className="text-[22px] font-semibold tracking-[0.02em] text-white">
+                        立即行动
+                      </p>
+                      <p className="text-sm leading-7 text-white/84">{immediateAction.title}</p>
+                    </div>
+                    <Button
+                      className="rounded-full bg-white px-5 text-primary hover:bg-white/90"
+                      onClick={() => onOpenProgress(immediateAction.title)}
+                      type="button"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      记录本次推进
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="max-w-xl space-y-1.5">
+                      <p className="text-[22px] font-semibold tracking-[0.02em] text-white">
+                        立即行动
+                      </p>
+                      <p className="text-sm leading-7 text-white/82">
+                        现在还没有立即行动。先去设置页补充 3-5 条动作，再指定唯一的开始点。
+                      </p>
+                    </div>
+                    <Button
+                      className="rounded-full border-white/20 bg-white/10 text-white hover:bg-white/15"
+                      onClick={onNavigateSettings}
+                      type="button"
+                      variant="outline"
+                    >
+                      <Settings2 className="h-4 w-4" />
+                      去补动作
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-[26px] border border-border/70 bg-white/80 p-6">
+                <div className="flex items-center gap-2 text-primary/80">
+                  <p className="text-[22px] font-semibold text-primary">后续动作</p>
+                </div>
+                <div className="mt-4 space-y-3">
+                  {followUpActions.length > 0 ? (
+                    followUpActions.map((action, index) => (
+                      <div
+                        key={action.id}
+                        className="rounded-[20px] border border-border/70 bg-[#fdfcf8] px-4 py-3"
+                      >
+                        <p className="text-[14px] leading-7 text-primary">
+                          {`${index + 2}`.padStart(2, '0')} {action.title}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <EmptyHint
+                      actionLabel="去设置页补动作"
+                      description="当前只有一条立即行动。等它完成后，再补充下一批后续动作。"
+                      onAction={onNavigateSettings}
+                    />
+                  )}
+                </div>
               </div>
             </div>
           </CardContent>
         </Card>
-
-        <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-          <Card className="rounded-[28px] border-white/70 bg-white/80 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-2 text-primary/75">
-                <Layers className="h-4 w-4" />
-                <CardTitle className="text-lg">下一步动作列表</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {mainGoalActions.length > 0 ? (
-                mainGoalActions.map((action, index) => (
-                  <div
-                    key={action.id}
-                    className={cn(
-                      'rounded-[22px] border p-4 transition',
-                      action.isDefault
-                        ? 'border-primary/20 bg-[linear-gradient(135deg,rgba(241,238,228,1),rgba(240,244,233,0.92))]'
-                        : 'border-border/70 bg-[#fdfcf8]',
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="mb-2 flex items-center gap-2">
-                          <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                            {`${index + 1}`.padStart(2, '0')}
-                          </span>
-                          {action.isDefault && <Badge variant="success">立即行动</Badge>}
-                        </div>
-                        <p className="text-sm leading-7 text-primary">{action.title}</p>
-                      </div>
-                      <Button
-                        className="rounded-full"
-                        onClick={() => onOpenProgress(action.title)}
-                        size="sm"
-                        type="button"
-                        variant="ghost"
-                      >
-                        记录
-                      </Button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <EmptyHint
-                  actionLabel="去设置页创建动作"
-                  description="现在还没有下一步动作。先补一组 3-5 条动作，主页的执行入口才会成立。"
-                  onAction={onNavigateSettings}
-                />
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-[28px] border-white/70 bg-white/80 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-2 text-primary/75">
-                <Clock className="h-4 w-4" />
-                <CardTitle className="text-lg">最近推进</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {recentLogs.length > 0 ? (
-                recentLogs.map((log) => (
-                  <button
-                    key={log.id}
-                    className="w-full rounded-[22px] border border-border/70 bg-[#fdfcf8] p-4 text-left transition hover:border-primary/20 hover:bg-white"
-                    onClick={() => onEditProgress(log)}
-                    type="button"
-                  >
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                        {formatDateLabel(log.date)}
-                      </p>
-                      <Badge variant={log.contextType === 'weekday' ? 'secondary' : 'outline'}>
-                        {log.contextType === 'weekday' ? '工作日' : '周末'}
-                      </Badge>
-                    </div>
-                    <p className="text-sm leading-7 text-primary">{log.note}</p>
-                    {log.remark && (
-                      <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                        备注：{log.remark}
-                      </p>
-                    )}
-                  </button>
-                ))
-              ) : (
-                <EmptyHint
-                  actionLabel="写下第一条推进"
-                  description="还没有推进记录。哪怕只推进了一小步，也先把痕迹留下来。"
-                  onAction={() => onOpenProgress(immediateAction?.title)}
-                />
-              )}
-            </CardContent>
-          </Card>
-        </div>
       </div>
 
       <div className="space-y-6">
-        <Card className="rounded-[28px] border-white/70 bg-white/80 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
-          <CardHeader className="pb-4">
-            <div className="flex items-center gap-2 text-primary/75">
-              <BarChart3 className="h-4 w-4" />
-              <CardTitle className="text-lg">本周推进切片</CardTitle>
+        <Card className="rounded-[28px] border-white/70 bg-white/82 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
+          <CardContent className="space-y-4 p-7">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-primary/75">
+                <Leaf className="h-4 w-4" />
+                <CardTitle className="text-[22px] leading-none text-primary">维持项</CardTitle>
+              </div>
+              <p className="text-sm leading-7 text-muted-foreground">
+                继续存在，但不需过多关注
+              </p>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <StatBar
-              accentClassName="bg-primary"
-              label="工作日触达"
-              total={Math.max(weeklyStats.totalCount, 1)}
-              value={weeklyStats.weekdayCount}
-            />
-            <StatBar
-              accentClassName="bg-[var(--accent-strong)]"
-              label="周末补债"
-              total={Math.max(weeklyStats.totalCount, 1)}
-              value={weeklyStats.weekendCount}
-            />
-            <div className="rounded-[22px] bg-[linear-gradient(180deg,rgba(245,241,234,1),rgba(250,248,242,0.92))] p-4 text-sm leading-7 text-muted-foreground">
-              这部分只回答一个问题：这周的推进是否已经回到工作日，而不是把责任继续压给周末。
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-[28px] border-white/70 bg-white/80 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
-          <CardHeader className="pb-4">
-            <div className="flex items-center gap-2 text-primary/75">
-              <Leaf className="h-4 w-4" />
-              <CardTitle className="text-lg">维持项</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
             {maintainGoals.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {maintainGoals.map((goal) => (
-                  <span
+                  <Badge
+                    className="rounded-full border-border/80 bg-[#f7f2ea] px-3 py-2 text-xs tracking-[0.08em] text-muted-foreground"
                     key={goal.id}
-                    className="rounded-full border border-border/80 bg-[#f7f2ea] px-3 py-2 text-xs tracking-[0.08em] text-muted-foreground"
+                    variant="outline"
                   >
                     {goal.name}
-                  </span>
+                  </Badge>
                 ))}
               </div>
             ) : (
@@ -271,6 +216,71 @@ export function DashboardPage({
                 actionLabel="去设置页添加维持项"
                 description="如果你有仍想维持的方向，可以把它们留在这里，但不要让它们盖过主线。"
                 onAction={onNavigateSettings}
+              />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-[28px] border-white/70 bg-white/82 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
+          <CardHeader className="pb-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-primary/75">
+                <BarChart3 className="h-4 w-4" />
+                <CardTitle className="text-[22px] text-primary">累计推进</CardTitle>
+              </div>
+              <Badge className="rounded-full px-3 py-1 text-xs" variant="success">
+                累计：{historyStats.totalCount}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <StatBar
+              accentClassName="bg-primary"
+              label="工作日"
+              total={Math.max(historyStats.totalCount, 1)}
+              value={historyStats.weekdayCount}
+            />
+            <StatBar
+              accentClassName="bg-[var(--accent-strong)]"
+              label="周末"
+              total={Math.max(historyStats.totalCount, 1)}
+              value={historyStats.weekendCount}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-[28px] border-white/70 bg-white/82 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
+          <CardHeader className="pb-4">
+            <div className="flex items-center gap-2 text-primary/75">
+              <Clock className="h-4 w-4" />
+              <CardTitle className="text-[22px] text-primary">最近推进</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {recentLogs.length > 0 ? (
+              recentLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-[22px] border border-border/70 bg-[#fdfcf8] p-4"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                      {formatDateLabel(log.date)}
+                    </p>
+                    <Badge variant={log.contextType === 'weekday' ? 'secondary' : 'outline'}>
+                      {log.contextType === 'weekday' ? '工作日' : '周末'}
+                    </Badge>
+                  </div>
+                  <p className="text-sm leading-7 text-primary">{log.note}</p>
+                </div>
+              ))
+            ) : (
+              <EmptyHint
+                actionLabel={immediateAction ? '记录第一条推进' : '去设置页补动作'}
+                description="这里会显示当前主线最近两条推进摘要，帮助你快速回到上下文。"
+                onAction={() =>
+                  immediateAction ? onOpenProgress(immediateAction.title) : onNavigateSettings()
+                }
               />
             )}
           </CardContent>

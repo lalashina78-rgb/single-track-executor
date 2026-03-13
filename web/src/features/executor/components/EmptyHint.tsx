@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
 interface EmptyHintProps {
@@ -12,11 +13,13 @@ export function EmptyHint({
   onAction,
 }: EmptyHintProps) {
   return (
-    <div className="rounded-[22px] border border-dashed border-border/80 bg-[#faf7f0] p-5">
-      <p className="text-sm leading-7 text-muted-foreground">{description}</p>
+    <Alert className="rounded-[22px] border-dashed border-border/80 bg-[#faf7f0] p-5">
+      <AlertDescription className="col-start-1 leading-7 text-muted-foreground">
+        {description}
+      </AlertDescription>
       {actionLabel && onAction && (
         <Button
-          className="mt-4 rounded-full"
+          className="mt-1 rounded-full"
           onClick={onAction}
           size="sm"
           type="button"
@@ -25,6 +28,6 @@ export function EmptyHint({
           {actionLabel}
         </Button>
       )}
-    </div>
+    </Alert>
   )
 }

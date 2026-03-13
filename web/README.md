@@ -1,73 +1,90 @@
-# React + TypeScript + Vite
+# 学习执行器 Web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## 说明
 
-Currently, two official plugins are available:
+这是“单主线学习执行器”的前端项目,当前处于 MVP 原型阶段。
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+当前实现目标:
+- 提供 Dashboard / Progress Entry / Settings 三个核心页面
+- 支持主线、维持项、下一步动作和推进记录的本地管理
+- 支持本周推进统计与状态判断
+- 支持 seed data 初始化与重置
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 常用命令
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev
+npm run build
+npm test
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## 当前目录结构
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```text
+src/
+  App.tsx
+  index.css
+  components/ui/
+  features/executor/
+    seed.ts
+    store.ts
+    logic.ts
+    types.ts
+    useExecutorApp.ts
+    components/
+    pages/
+tests/
+  executor.test.mjs
 ```
+
+---
+
+## 关键文件说明
+
+- `src/App.tsx`
+  应用壳,负责页面装配和顶层视觉
+
+- `src/features/executor/useExecutorApp.ts`
+  应用级状态编排和业务动作入口
+
+- `src/features/executor/store.ts`
+  周统计、本地存储、日期处理等基础逻辑
+
+- `src/features/executor/logic.ts`
+  可单独测试的业务规则,例如推进草稿生成、动作顺序归一化
+
+- `src/features/executor/seed.ts`
+  seed data,用于初始化和重置演示状态
+
+---
+
+## 测试说明
+
+当前采用最小测试方案:
+
+- 使用 Node 内置 `node:test`
+- 使用 Vite `ssrLoadModule` 加载项目模块
+- 当前重点测试产品规则,而不是完整 UI 交互
+
+测试覆盖重点:
+- 周统计逻辑
+- 工作日 / 周末判断
+- 立即行动选择规则
+- 动作顺序归一化
+- 动作移动规则
+
+---
+
+## 文档入口
+
+如果你要理解整个项目,建议按这个顺序看:
+
+1. 根目录 `AGENTS.md`
+2. 根目录 `执行器MVPPRD.md`
+3. 根目录 `IMPLEMENTATION.md`
+4. 当前代码实现
