@@ -23,7 +23,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - Dashboard
   - Progress Entry
   - Settings
-- 已接入本地存储、seed data、推进记录增删改、立即行动联动
+- 已接入本地存储、seed data、进展记录增删改和“现在就做这件事情”联动
 
 ---
 
@@ -49,10 +49,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 协作约束
 
-- 单主线是最高优先级规则
-- `isDefault` 在产品语义中表示“立即行动”
-- 推进记录只记录推进内容,不记录时长
-- `goalId` 在推进记录 UI 中隐藏,由系统静默绑定当前 active 主线
+- 单核心任务是最高优先级规则
+- 用户和文档优先使用“当前核心任务 / 继续维持任务 / 阶段目标 / 执行事项 / 现在就做这件事情 / 进展记录 / 本周状态”这套术语
+- 当前实现已切换到 `Task / Stage / ExecutionItem / ProgressLog / WorkspaceSettings` 统一模型
+- `isNow` 在产品语义中表示“现在就做这件事情”
+- 进展记录只记录进展内容,不记录时长
+- `taskId` / `stageId` / `executionItemId` 在记录本次进展 UI 中隐藏,由系统按当前链条静默绑定
+- 二层模式通过隐藏系统阶段投影到统一三层模型,不维护两套状态结构
 - 当前自然周按周一到周日计算
 - 前端开发示例数据统一使用 seed data
 

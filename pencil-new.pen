@@ -2,10 +2,24 @@
   "version": "2.8",
   "children": [
     {
+      "type": "rectangle",
+      "id": "g3eYf",
+      "x": 1725,
+      "y": 28,
+      "fill": {
+        "type": "image",
+        "enabled": true,
+        "url": "image.png",
+        "mode": "fill"
+      },
+      "width": 1567,
+      "height": 858
+    },
+    {
       "type": "frame",
       "id": "BGbMh",
-      "x": 1541,
-      "y": -20,
+      "x": 128,
+      "y": 203,
       "name": "学习执行器首页",
       "clip": true,
       "width": 1440,
@@ -426,7 +440,7 @@
                                       "type": "text",
                                       "id": "vfHNe",
                                       "name": "heroStatsCount",
-                                      "rotation": 0.2174024828843524,
+                                      "rotation": 0.21740248288435243,
                                       "fill": "#4E5D3D",
                                       "content": "本周累计：",
                                       "fontFamily": "Inter",
@@ -437,7 +451,7 @@
                                       "type": "text",
                                       "id": "uU92R",
                                       "name": "heroStatsCount",
-                                      "rotation": 0.2174024828843524,
+                                      "rotation": 0.21740248288435243,
                                       "fill": "#4E5D3D",
                                       "content": "3次",
                                       "fontFamily": "Inter",
@@ -1089,6 +1103,1206 @@
                           ]
                         }
                       ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "cCv3k",
+      "x": 3488,
+      "y": 28,
+      "name": "设置页",
+      "clip": true,
+      "width": 1440,
+      "height": 1200,
+      "fill": "#F4EFE5",
+      "justifyContent": "center",
+      "children": [
+        {
+          "type": "frame",
+          "id": "P89e1",
+          "name": "container",
+          "width": 1200,
+          "layout": "vertical",
+          "gap": 24,
+          "children": [
+            {
+              "type": "frame",
+              "id": "ggOpT",
+              "name": "header",
+              "width": "fill_container",
+              "fill": "#FFFFFFC8",
+              "cornerRadius": 24,
+              "padding": [
+                20,
+                24
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "9RDAw",
+                  "name": "headerLeft",
+                  "width": 720,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "AD8DE",
+                      "name": "headerTitle",
+                      "fill": "#4A4034",
+                      "content": "工作区设置",
+                      "fontFamily": "Inter",
+                      "fontSize": 28,
+                      "fontWeight": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "QnCsT",
+                  "name": "navGroup",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "vJi2g",
+                      "name": "navHome",
+                      "fill": "#FFFFFF55",
+                      "cornerRadius": 999,
+                      "padding": [
+                        10,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "lQfx2",
+                          "name": "navHomeText",
+                          "fill": "#4A403499",
+                          "content": "返回首页",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "OEPmt",
+              "name": "contentRow",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "eGWIh",
+                  "name": "leftCol",
+                  "width": 480,
+                  "layout": "vertical",
+                  "gap": 24,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "jAHEe",
+                      "name": "cardGlobal",
+                      "width": "fill_container",
+                      "fill": "#FFFFFFC8",
+                      "cornerRadius": 24,
+                      "layout": "vertical",
+                      "gap": 24,
+                      "padding": 24,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "vUS5i",
+                          "name": "cgTitle",
+                          "fill": "#4A4034",
+                          "content": "结构模式与术语",
+                          "fontFamily": "Inter",
+                          "fontSize": 16,
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ji6Ik",
+                          "name": "itemTerm",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "hr5Rd",
+                              "name": "labelTerm",
+                              "fill": "#4A403499",
+                              "content": "结构模式",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "KX5O1",
+                              "name": "termInputs",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "xWc2C",
+                                  "name": "tagThree",
+                                  "width": "fill_container",
+                                  "height": 36,
+                                  "fill": "#6D80581A",
+                                  "cornerRadius": 12,
+                                  "stroke": {
+                                    "thickness": 1,
+                                    "fill": "#6D805844"
+                                  },
+                                  "padding": [
+                                    10,
+                                    14
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "0njAb",
+                                      "name": "tagThreeText",
+                                      "fill": "#6D8058",
+                                      "content": "三层 (任务 -> 阶段 -> 事项)",
+                                      "textAlign": "center",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 14,
+                                      "fontWeight": "bold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "bOQqS",
+                                  "name": "inputT3",
+                                  "width": "fill_container",
+                                  "height": 36,
+                                  "fill": "#FFFFFF",
+                                  "cornerRadius": 12,
+                                  "stroke": {
+                                    "thickness": 1,
+                                    "fill": "#EAE4D9"
+                                  },
+                                  "padding": [
+                                    8,
+                                    12
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "NR2TD",
+                                      "name": "t3Text",
+                                      "fill": "#4A4034",
+                                      "content": "二层 (任务 -> 事项)",
+                                      "textAlign": "center",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "J0L0a",
+                      "name": "cardTaskPool",
+                      "width": "fill_container",
+                      "fill": "#FFFFFFC8",
+                      "cornerRadius": 24,
+                      "layout": "vertical",
+                      "gap": 20,
+                      "padding": 24,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "JdJ90",
+                          "name": "tpTitleRow",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Bch98",
+                              "name": "tpTitle",
+                              "fill": "#4A4034",
+                              "content": "全部核心任务池",
+                              "fontFamily": "Inter",
+                              "fontSize": 16,
+                              "fontWeight": "bold"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "r5zig",
+                              "name": "btnAddTp",
+                              "fill": "#6D80581A",
+                              "cornerRadius": 999,
+                              "padding": [
+                                6,
+                                12
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Lgg2y",
+                                  "name": "btnAddTpText",
+                                  "fill": "#6D8058",
+                                  "content": "+ 新建",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "vc6lC",
+                          "name": "tpList",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "qSwQF",
+                              "name": "tpItem1",
+                              "width": "fill_container",
+                              "fill": "#6D80580A",
+                              "cornerRadius": 12,
+                              "stroke": {
+                                "thickness": 1,
+                                "fill": "#6D805833"
+                              },
+                              "padding": [
+                                12,
+                                16
+                              ],
+                              "justifyContent": "space_between",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "xALZm",
+                                  "name": "tpItem1Text",
+                                  "fill": "#6D8058",
+                                  "content": "学习深度学习与 PyTorch",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": "bold"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "20TMH",
+                                  "name": "tpBadge",
+                                  "fill": "#6D8058",
+                                  "cornerRadius": 6,
+                                  "padding": [
+                                    4,
+                                    8
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "UMxti",
+                                      "name": "tpBadgeText",
+                                      "fill": "#FFFFFF",
+                                      "content": "当前",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 11,
+                                      "fontWeight": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "MFJPL",
+                              "name": "tpItem2",
+                              "width": "fill_container",
+                              "fill": "#FFFFFF",
+                              "cornerRadius": 12,
+                              "stroke": {
+                                "thickness": 1,
+                                "fill": "#EAE4D9"
+                              },
+                              "padding": [
+                                12,
+                                16
+                              ],
+                              "justifyContent": "space_between",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "eoBQY",
+                                  "name": "tpItem2Text",
+                                  "fill": "#4A4034",
+                                  "content": "开发个人财务管理系统",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "ZO0Je",
+                                  "name": "btnSet",
+                                  "fill": "#4A403466",
+                                  "content": "设为当前",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "3RExf",
+                      "name": "cardMaintain",
+                      "width": "fill_container",
+                      "fill": "#FFFFFF99",
+                      "cornerRadius": 24,
+                      "layout": "vertical",
+                      "gap": 20,
+                      "padding": 24,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "0ZyBE",
+                          "name": "cmTitleRow",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "MYyGC",
+                              "name": "cmTitle",
+                              "fill": "#4A403499",
+                              "content": "继续维持任务",
+                              "fontFamily": "Inter",
+                              "fontSize": 16,
+                              "fontWeight": "bold"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "JEjFo",
+                              "name": "btnAddCm",
+                              "fill": "#FFFFFF00",
+                              "cornerRadius": 999,
+                              "stroke": {
+                                "thickness": 1,
+                                "fill": "#4A403422"
+                              },
+                              "padding": [
+                                6,
+                                12
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Ys8bC",
+                                  "name": "btnAddCmText",
+                                  "fill": "#4A403499",
+                                  "content": "+ 新建",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Ufjb2",
+                          "name": "cmList",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "uSb6Y",
+                              "name": "cm1",
+                              "width": "fill_container",
+                              "fill": "#FFFFFF55",
+                              "cornerRadius": 12,
+                              "stroke": {
+                                "thickness": 1,
+                                "fill": "#FFFFFF88"
+                              },
+                              "padding": [
+                                10,
+                                14
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "w6YV3",
+                                  "name": "cm1Text",
+                                  "fill": "#4A403466",
+                                  "content": "每日英语朗读",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "8UvMo",
+                              "name": "cm2",
+                              "width": "fill_container",
+                              "fill": "#FFFFFF55",
+                              "cornerRadius": 12,
+                              "stroke": {
+                                "thickness": 1,
+                                "fill": "#FFFFFF88"
+                              },
+                              "padding": [
+                                10,
+                                14
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "W6y3g",
+                                  "name": "cm2Text",
+                                  "fill": "#4A403466",
+                                  "content": "健身打卡 (维持节奏)",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Jwcy2",
+                  "name": "rightCol",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 24,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "7b4q0",
+                      "name": "cardActive",
+                      "width": "fill_container",
+                      "fill": "#FFFFFFCC",
+                      "cornerRadius": 24,
+                      "layout": "vertical",
+                      "gap": 32,
+                      "padding": 32,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "MPHZW",
+                          "name": "caTitleRow",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "7yaxj",
+                              "name": "caTitle",
+                              "fill": "#4A4034",
+                              "content": "核心任务详情",
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": "bold"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "7vE1y",
+                          "name": "fieldGoal",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "JhEx9",
+                              "name": "lblGoal",
+                              "fill": "#4A403499",
+                              "content": "任务名称",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "hLVHr",
+                              "name": "inputGoal",
+                              "width": "fill_container",
+                              "height": 40,
+                              "fill": "#FFFFFF",
+                              "cornerRadius": 12,
+                              "stroke": {
+                                "thickness": 1,
+                                "fill": "#EAE4D9"
+                              },
+                              "padding": [
+                                14,
+                                16
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ckKtn",
+                                  "name": "goalText",
+                                  "fill": "#4A4034",
+                                  "content": "学习深度学习与 PyTorch",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 16,
+                                  "fontWeight": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "tNMDI",
+                          "name": "itemTerm",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "9pLoc",
+                              "name": "labelTerm",
+                              "fill": "#4A403499",
+                              "content": "术语预设",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "zR2yG",
+                              "name": "termInputs",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "egs7U",
+                                  "name": "inputT1",
+                                  "width": "fill_container",
+                                  "height": 40,
+                                  "fill": "#FFFFFF",
+                                  "cornerRadius": 12,
+                                  "stroke": {
+                                    "thickness": 1,
+                                    "fill": "#EAE4D9"
+                                  },
+                                  "padding": [
+                                    8,
+                                    12
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "ZBdNL",
+                                      "name": "t1Text",
+                                      "fill": "#4A4034",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "任务/阶段目标/事项",
+                                      "textAlign": "center",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "UmvL7",
+                                  "name": "inputT2",
+                                  "width": "fill_container",
+                                  "height": 40,
+                                  "fill": "#FFFFFF",
+                                  "cornerRadius": 12,
+                                  "stroke": {
+                                    "thickness": 1,
+                                    "fill": "#EAE4D9"
+                                  },
+                                  "padding": [
+                                    8,
+                                    12
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "2zlz3",
+                                      "name": "t2Text",
+                                      "fill": "#4A4034",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "方向/ 模块 / 练习",
+                                      "textAlign": "center",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "MYGj3",
+                                  "name": "inputT3",
+                                  "width": "fill_container",
+                                  "height": 40,
+                                  "fill": "#FFFFFF",
+                                  "cornerRadius": 12,
+                                  "stroke": {
+                                    "thickness": 1,
+                                    "fill": "#EAE4D9"
+                                  },
+                                  "padding": [
+                                    8,
+                                    12
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "yVjOW",
+                                      "name": "t3Text",
+                                      "fill": "#4A4034",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "项目/里程碑/下一步",
+                                      "textAlign": "center",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "4UQCu",
+                          "name": "fieldStage",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "eWnJg",
+                              "name": "fsTitleRow",
+                              "width": "fill_container",
+                              "justifyContent": "space_between",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "DtUeD",
+                                  "name": "lblStage",
+                                  "fill": "#4A4034",
+                                  "content": "阶段目标管理",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 15,
+                                  "fontWeight": "bold"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "gDhse",
+                                  "name": "btnAddStage",
+                                  "fill": "#6D80581A",
+                                  "cornerRadius": 999,
+                                  "padding": [
+                                    8,
+                                    14
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "v7mf1",
+                                      "name": "btnAddStageText",
+                                      "fill": "#6D8058",
+                                      "content": "+ 新增阶段",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "UOUEn",
+                              "name": "sgList",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 12,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "DuxNQ",
+                                  "name": "sg1",
+                                  "width": "fill_container",
+                                  "fill": "#6D80580A",
+                                  "cornerRadius": 12,
+                                  "stroke": {
+                                    "thickness": 1,
+                                    "fill": "#6D805833"
+                                  },
+                                  "padding": [
+                                    12,
+                                    16
+                                  ],
+                                  "justifyContent": "space_between",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "q8leL",
+                                      "name": "sg1Left",
+                                      "gap": 12,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "snv2Z",
+                                          "name": "sg1Text",
+                                          "fill": "#6D8058",
+                                          "content": "第一阶段：理论基础与环境搭建",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 14,
+                                          "fontWeight": "bold"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "SWJVp",
+                                      "name": "sg1Badge",
+                                      "fill": "#6D8058",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        4,
+                                        8
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "cPF3g",
+                                          "name": "sg1BadgeText",
+                                          "fill": "#FFFFFF",
+                                          "content": "当前阶段",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 11,
+                                          "fontWeight": "bold"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "QkYfl",
+                                  "name": "sg2",
+                                  "width": "fill_container",
+                                  "fill": "#FFFFFF",
+                                  "cornerRadius": 12,
+                                  "stroke": {
+                                    "thickness": 1,
+                                    "fill": "#EAE4D9"
+                                  },
+                                  "padding": [
+                                    12,
+                                    16
+                                  ],
+                                  "justifyContent": "space_between",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Shik0",
+                                      "name": "sg2Text",
+                                      "fill": "#4A4034",
+                                      "content": "第二阶段：模型训练实战",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "PgOQW",
+                                      "name": "btnSetStage",
+                                      "fill": "#4A403466",
+                                      "content": "设为当前",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "jECXz",
+                          "name": "fieldItems",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "hsMXO",
+                              "name": "fiTitleRow",
+                              "width": "fill_container",
+                              "justifyContent": "space_between",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "SyVcl",
+                                  "name": "lblItems",
+                                  "fill": "#4A4034",
+                                  "content": "执行事项管理 (3-5条建议)",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 15,
+                                  "fontWeight": "bold"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "AAsRf",
+                                  "name": "btnAddItem",
+                                  "fill": "#6D80581A",
+                                  "cornerRadius": 999,
+                                  "padding": [
+                                    8,
+                                    14
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "HbNZc",
+                                      "name": "btnAddItemText",
+                                      "fill": "#6D8058",
+                                      "content": "+ 新增事项",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "3ZmE9",
+                              "name": "itemList",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "ddULn",
+                                  "name": "item1",
+                                  "width": "fill_container",
+                                  "fill": "#6D80580A",
+                                  "cornerRadius": 12,
+                                  "stroke": {
+                                    "thickness": 1,
+                                    "fill": "#6D805833"
+                                  },
+                                  "padding": [
+                                    12,
+                                    16
+                                  ],
+                                  "justifyContent": "space_between",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "PD5YN",
+                                      "name": "item1Left",
+                                      "gap": 12,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "DbDqk",
+                                          "name": "item1Star",
+                                          "fill": "#6D8058",
+                                          "content": "★",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 16,
+                                          "fontWeight": "normal"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "tlsa3",
+                                          "name": "item1Text",
+                                          "fill": "#6D8058",
+                                          "content": "完成深度学习环境配置",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 14,
+                                          "fontWeight": "bold"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "jjTD5",
+                                      "name": "item1Actions",
+                                      "gap": 12,
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "hmSsK",
+                                          "name": "item1Edit",
+                                          "fill": "#6D805899",
+                                          "content": "编辑",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 12,
+                                          "fontWeight": "normal"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "wJ3m5",
+                                          "name": "item1Del",
+                                          "fill": "#6D805899",
+                                          "content": "删除",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 12,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "r7XBx",
+                                  "name": "item2",
+                                  "width": "fill_container",
+                                  "fill": "#FFFFFF",
+                                  "cornerRadius": 12,
+                                  "stroke": {
+                                    "thickness": 1,
+                                    "fill": "#EAE4D9"
+                                  },
+                                  "padding": [
+                                    12,
+                                    16
+                                  ],
+                                  "justifyContent": "space_between",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "RTZO6",
+                                      "name": "item2Left",
+                                      "gap": 12,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "5qa50",
+                                          "name": "item2Seq",
+                                          "fill": "#4A403466",
+                                          "content": "2",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 14,
+                                          "fontWeight": "normal"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "sJy5M",
+                                          "name": "item2Text",
+                                          "fill": "#4A4034",
+                                          "content": "阅读第一章并完成练习题",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 14,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "31SZ0",
+                                      "name": "item2Actions",
+                                      "gap": 12,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "frame",
+                                          "id": "kvph1",
+                                          "name": "btnSetNow",
+                                          "fill": "#4A40340A",
+                                          "cornerRadius": 6,
+                                          "padding": [
+                                            4,
+                                            8
+                                          ],
+                                          "children": [
+                                            {
+                                              "type": "text",
+                                              "id": "CTat1",
+                                              "name": "btnSetNowText",
+                                              "fill": "#4A403499",
+                                              "content": "设为立即行动",
+                                              "fontFamily": "Inter",
+                                              "fontSize": 11,
+                                              "fontWeight": "normal"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "mcep7",
+                                          "name": "item2Edit",
+                                          "fill": "#4A403466",
+                                          "content": "编辑",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 12,
+                                          "fontWeight": "normal"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "e21fI",
+                                          "name": "item2Del",
+                                          "fill": "#4A403466",
+                                          "content": "删除",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 12,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "iLVmv",
+              "name": "footer",
+              "width": "fill_container",
+              "gap": 16,
+              "padding": [
+                20,
+                0
+              ],
+              "justifyContent": "end",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "cZrIr",
+                  "name": "resetBtn",
+                  "fill": "#FFFFFF00",
+                  "cornerRadius": 999,
+                  "stroke": {
+                    "thickness": 1,
+                    "fill": "#4A403422"
+                  },
+                  "padding": [
+                    12,
+                    24
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "zGA8X",
+                      "name": "resetText",
+                      "fill": "#4A403499",
+                      "content": "重置为示例数据",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Awnas",
+                  "name": "saveBtn",
+                  "fill": "#6D8058",
+                  "cornerRadius": 999,
+                  "padding": [
+                    12,
+                    24
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "C6Khh",
+                      "name": "saveText",
+                      "fill": "#FFFFFF",
+                      "content": "自动保存中...",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "bold"
                     }
                   ]
                 }

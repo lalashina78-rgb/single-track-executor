@@ -14,48 +14,66 @@ const navItems: Array<{
   icon: typeof BookOpen
 }> = [
   { key: 'dashboard', label: '学习日志', icon: BookOpen },
-  { key: 'progress', label: '推进记录', icon: PenSquare },
+  { key: 'progress', label: '进展记录', icon: PenSquare },
 ]
 
 function App() {
   const {
     page,
     navigate,
-    mainGoal,
-    maintainGoals,
-    mainGoalActions,
-    followUpActions,
-    immediateAction,
+    settings,
+    currentTask,
+    currentStage,
+    currentTaskStages,
+    currentStageItems,
+    nowItem,
+    followUpItems,
+    maintainTasks,
+    maintainTaskTouchStates,
     historyStats,
     weeklyStats,
-    mainGoalProgressLogs,
-    activeMainGoals,
+    currentTaskProgressLogs,
+    tasks,
+    isThreeLevel,
     isProgressDialogOpen,
     isEditingProgress,
     progressDraft,
-    newMainGoalName,
-    newMaintainGoalName,
-    newActionTitle,
-    setNewMainGoalName,
-    setNewMaintainGoalName,
-    setNewActionTitle,
+    newFocusTaskName,
+    newMaintainTaskName,
+    newStageTitle,
+    newExecutionItemTitle,
+    setNewFocusTaskName,
+    setNewMaintainTaskName,
+    setNewStageTitle,
+    setNewExecutionItemTitle,
     openNewProgressEntry,
     openEditProgressEntry,
     cancelProgressEntry,
     updateProgressDraft,
     handleSubmitProgress,
     handleDeleteProgress,
-    updateCurrentMainGoal,
-    activateMainGoal,
-    createMainGoal,
-    createMaintainGoal,
-    updateMaintainGoal,
-    deleteMaintainGoal,
-    addAction,
-    updateAction,
-    deleteAction,
-    setImmediateAction,
-    moveAction,
+    updateCurrentTask,
+    activateTask,
+    createFocusTask,
+    createMaintainTask,
+    updateMaintainTask,
+    deleteMaintainTask,
+    toggleMaintainTaskTouch,
+    createStage,
+    updateStage,
+    activateStage,
+    deleteStage,
+    addExecutionItem,
+    updateExecutionItem,
+    deleteExecutionItem,
+    setNowExecutionItem,
+    reorderExecutionItem,
+    updateHierarchyMode,
+    applyLabelPreset,
+    updateLabel,
+    handleExportBackup,
+    handleImportBackup,
+    handleClearData,
     handleResetSeedData,
   } = useExecutorApp()
   const navTabValue = page === 'dashboard' || page === 'progress' ? page : undefined
@@ -76,17 +94,14 @@ function App() {
               单主线学习执行器
             </div>
             <h1 className="font-display text-3xl leading-tight text-balance sm:text-5xl">
-              把主线留在眼前，把推进留在今天。
+              把当前链条留在眼前，把今天的进展留在记录里。
             </h1>
           </div>
         </header>
 
         <div className="mb-8 flex flex-wrap items-center gap-3">
           <nav aria-label="主导航" className="flex flex-wrap items-center gap-3">
-            <Tabs
-              onValueChange={(value) => navigate(value as Page)}
-              value={navTabValue}
-            >
+            <Tabs onValueChange={(value) => navigate(value as Page)} value={navTabValue}>
               <TabsList className="h-auto gap-3 rounded-none border-0 bg-transparent p-0">
                 {navItems.map((item) => {
                   const Icon = item.icon
@@ -128,66 +143,90 @@ function App() {
 
         {page === 'dashboard' && (
           <DashboardPage
-            followUpActions={followUpActions}
+            currentStage={currentStage}
+            currentTask={currentTask}
+            followUpItems={followUpItems}
             historyStats={historyStats}
-            immediateAction={immediateAction}
-            mainGoal={mainGoal}
-            maintainGoals={maintainGoals}
+            isThreeLevel={isThreeLevel}
+            maintainTaskTouchStates={maintainTaskTouchStates}
+            nowItem={nowItem}
             onNavigateSettings={() => navigate('settings')}
             onOpenProgress={openNewProgressEntry}
-            progressLogs={mainGoalProgressLogs}
+            onToggleMaintainTaskTouch={toggleMaintainTaskTouch}
+            progressLogs={currentTaskProgressLogs}
+            settings={settings}
             weeklyStats={weeklyStats}
           />
         )}
 
         {page === 'progress' && (
           <ProgressPage
-            mainGoal={mainGoal}
+            currentTask={currentTask}
             onDeleteProgress={handleDeleteProgress}
             onEditProgress={openEditProgressEntry}
             onNavigateSettings={() => navigate('settings')}
             onOpenProgress={openNewProgressEntry}
-            progressLogs={mainGoalProgressLogs}
+            progressLogs={currentTaskProgressLogs}
+            settings={settings}
           />
         )}
 
         {page === 'settings' && (
           <SettingsPage
-            activeMainGoals={activeMainGoals}
-            mainGoal={mainGoal}
-            mainGoalActions={mainGoalActions}
-            maintainGoals={maintainGoals}
-            newActionTitle={newActionTitle}
-            newMainGoalName={newMainGoalName}
-            newMaintainGoalName={newMaintainGoalName}
-            onActivateMainGoal={activateMainGoal}
-            onAddAction={addAction}
-            onCreateMainGoal={createMainGoal}
-            onCreateMaintainGoal={createMaintainGoal}
-            onDeleteAction={deleteAction}
-            onDeleteMaintainGoal={deleteMaintainGoal}
-            onMoveAction={moveAction}
+            currentStage={currentStage}
+            currentStageItems={currentStageItems}
+            currentTask={currentTask}
+            currentTaskStages={currentTaskStages}
+            tasks={tasks}
+            isThreeLevel={isThreeLevel}
+            maintainTasks={maintainTasks}
+            newExecutionItemTitle={newExecutionItemTitle}
+            newFocusTaskName={newFocusTaskName}
+            newMaintainTaskName={newMaintainTaskName}
+            newStageTitle={newStageTitle}
+            nowItem={nowItem}
+            onActivateStage={activateStage}
+            onActivateTask={activateTask}
+            onAddExecutionItem={addExecutionItem}
+            onApplyLabelPreset={applyLabelPreset}
+            onCreateFocusTask={createFocusTask}
+            onCreateMaintainTask={createMaintainTask}
+            onCreateStage={createStage}
+            onDeleteExecutionItem={deleteExecutionItem}
+            onDeleteMaintainTask={deleteMaintainTask}
+            onDeleteStage={deleteStage}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
+            onClearData={handleClearData}
+            onReorderExecutionItem={reorderExecutionItem}
             onResetSeedData={handleResetSeedData}
-            onSetImmediateAction={setImmediateAction}
-            onSetNewActionTitle={setNewActionTitle}
-            onSetNewMainGoalName={setNewMainGoalName}
-            onSetNewMaintainGoalName={setNewMaintainGoalName}
-            onUpdateAction={updateAction}
-            onUpdateCurrentMainGoal={updateCurrentMainGoal}
-            onUpdateMaintainGoal={updateMaintainGoal}
+            onSetHierarchyMode={updateHierarchyMode}
+            onSetNewExecutionItemTitle={setNewExecutionItemTitle}
+            onSetNewFocusTaskName={setNewFocusTaskName}
+            onSetNewMaintainTaskName={setNewMaintainTaskName}
+            onSetNewStageTitle={setNewStageTitle}
+            onSetNowExecutionItem={setNowExecutionItem}
+            onUpdateCurrentTask={updateCurrentTask}
+            onUpdateExecutionItem={updateExecutionItem}
+            onUpdateLabel={updateLabel}
+            onUpdateMaintainTask={updateMaintainTask}
+            onUpdateStage={updateStage}
+            settings={settings}
           />
         )}
 
         <ProgressEntryDialog
+          currentStage={currentStage}
+          currentTask={currentTask}
           draft={progressDraft}
-          immediateAction={immediateAction}
           isEditing={isEditingProgress}
-          mainGoal={mainGoal}
+          nowItem={nowItem}
           onChange={updateProgressDraft}
           onClose={cancelProgressEntry}
           onNavigateSettings={() => navigate('settings')}
           onSubmit={handleSubmitProgress}
           open={isProgressDialogOpen}
+          settings={settings}
         />
       </div>
     </div>

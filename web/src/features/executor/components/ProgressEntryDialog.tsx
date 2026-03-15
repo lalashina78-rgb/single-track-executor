@@ -1,8 +1,9 @@
 import { type FormEvent, useId } from 'react'
-import { X } from 'lucide-react'
+import { CalendarIcon, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -13,8 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -23,14 +24,50 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { inferContextType } from '@/features/executor/store'
 import type { ProgressDraft } from '@/features/executor/progressDraft'
-import type { Goal, NextAction } from '@/features/executor/types'
+import { inferContextType } from '@/features/executor/store'
+import type { ExecutionItem, Stage, Task, WorkspaceSettings } from '@/features/executor/types'
+import { cn } from '@/lib/utils'
+
+function parseDateValue(value: string) {
+  if (!value) {
+    return undefined
+  }
+
+  const [year, month, day] = value.split('-').map((part) => Number(part))
+  if (!year || !month || !day) {
+    return undefined
+  }
+
+  return new Date(year, month - 1, day, 12)
+}
+
+function formatDateValue(date: Date) {
+  const year = date.getFullYear()
+  const month = `${date.getMonth() + 1}`.padStart(2, '0')
+  const day = `${date.getDate()}`.padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function formatDateButtonLabel(value: string) {
+  const parsed = parseDateValue(value)
+  if (!parsed) {
+    return '选择日期'
+  }
+
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+  }).format(parsed)
+}
 
 interface ProgressEntryDialogProps {
   open: boolean
-  mainGoal?: Goal
-  immediateAction?: NextAction
+  settings: WorkspaceSettings
+  currentTask?: Task
+  currentStage?: Stage
+  nowItem?: ExecutionItem
   draft: ProgressDraft
   isEditing: boolean
   onChange: (patch: Partial<ProgressDraft>) => void
@@ -41,8 +78,10 @@ interface ProgressEntryDialogProps {
 
 export function ProgressEntryDialog({
   open,
-  mainGoal,
-  immediateAction,
+  settings,
+  currentTask,
+  currentStage,
+  nowItem,
   draft,
   isEditing,
   onChange,
@@ -51,10 +90,12 @@ export function ProgressEntryDialog({
   onNavigateSettings,
 }: ProgressEntryDialogProps) {
   const noteId = useId()
-  const completeImmediateActionId = useId()
+  const completeNowItemId = useId()
   const dateId = useId()
   const contextTypeId = useId()
   const remarkId = useId()
+  const hasCurrentChain = Boolean(currentTask)
+  const shouldShowStage = settings.hierarchyMode === 'three_level'
 
   return (
     <Dialog
@@ -69,21 +110,21 @@ export function ProgressEntryDialog({
         <DialogHeader className="space-y-4 px-6 pb-4 pt-6">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-2">
-              <p className="text-xs uppercase tracking-[0.22em] text-primary/50">
-                Progress Entry
-              </p>
+              <p className="text-xs uppercase tracking-[0.22em] text-primary/50">进展记录</p>
               <DialogTitle className="font-display text-3xl leading-tight">
-                {isEditing ? '编辑推进记录' : '记录本次推进'}
+                {isEditing ? '编辑进展记录' : '记录本次进展'}
               </DialogTitle>
             </div>
 
-            <div className="flex items-center gap-2">
-              {mainGoal && (
-                <Badge
-                  className="border-primary/15 bg-[#f8f5ee] text-primary/70"
-                  variant="outline"
-                >
-                  {mainGoal.name}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {currentTask && (
+                <Badge className="border-primary/15 bg-[#f8f5ee] text-primary/70" variant="outline">
+                  {`${settings.taskLabel}：${currentTask.name}`}
+                </Badge>
+              )}
+              {shouldShowStage && currentStage && (
+                <Badge className="border-primary/15 bg-[#f8f5ee] text-primary/70" variant="outline">
+                  {`${settings.stageLabel}：${currentStage.title}`}
                 </Badge>
               )}
               <DialogClose asChild>
@@ -99,23 +140,23 @@ export function ProgressEntryDialog({
         </DialogHeader>
 
         <div className="px-6 pb-6">
-          {mainGoal ? (
+          {hasCurrentChain ? (
             <form className="space-y-5" onSubmit={onSubmit}>
               <div className="space-y-2">
                 <Label
                   className="block text-xs font-semibold uppercase tracking-[0.18em] text-primary/52"
                   htmlFor={noteId}
                 >
-                  推进内容
+                  进展内容
                 </Label>
                 <Textarea
                   className="min-h-[124px] rounded-[20px] border-border/80 bg-white/80 px-4 py-3 text-sm text-foreground outline-none transition focus-visible:border-primary/50 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-primary/10"
                   id={noteId}
                   onChange={(event) => onChange({ note: event.target.value })}
                   placeholder={
-                    immediateAction?.title
-                      ? `默认会从立即行动开始：${immediateAction.title}`
-                      : '例如：把首页的下一步动作高亮逻辑接好了'
+                    nowItem?.title
+                      ? `默认会从“现在就做这件事情”开始：${nowItem.title}`
+                      : `例如：把当前${settings.taskLabel}${shouldShowStage ? `里的当前${settings.stageLabel}` : ''}真正往前推进了一步`
                   }
                   required
                   value={draft.note}
@@ -123,21 +164,38 @@ export function ProgressEntryDialog({
               </div>
 
               {!isEditing && (
-                <div className="flex items-start gap-3 rounded-[22px] border border-border/70 bg-[#f9f5ed] p-4">
-                  <Checkbox
-                    checked={draft.completeImmediateAction}
-                    className="mt-1"
-                    id={completeImmediateActionId}
-                    onCheckedChange={(checked) =>
-                      onChange({ completeImmediateAction: checked === true })
-                    }
-                  />
-                  <Label
-                    className="text-sm leading-7 text-primary"
-                    htmlFor={completeImmediateActionId}
-                  >
-                    完成并进入下一步
-                  </Label>
+                <div className="space-y-3 rounded-[22px] border border-border/70 bg-[#f9f5ed] p-4">
+                  {nowItem ? (
+                    <>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-primary">当前执行入口</p>
+                        <p className="text-sm leading-7 text-primary/78">{nowItem.title}</p>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <Checkbox
+                          checked={draft.completeImmediateAction}
+                          className="mt-1"
+                          id={completeNowItemId}
+                          onCheckedChange={(checked) =>
+                            onChange({ completeImmediateAction: checked === true })
+                          }
+                        />
+                        <Label
+                          className="text-sm leading-7 text-primary"
+                          htmlFor={completeNowItemId}
+                        >
+                          这条“现在就做这件事情”已经完成
+                        </Label>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-sm leading-7 text-primary/78">
+                      当前还没有选中的“现在就做这件事情”。这次记录会挂到当前
+                      {settings.taskLabel}
+                      {shouldShowStage && ` / ${settings.stageLabel}`}
+                      上，但不会关联到某条具体{settings.itemLabel}。
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -149,20 +207,40 @@ export function ProgressEntryDialog({
                   >
                     日期
                   </Label>
-                  <Input
-                    className="h-auto rounded-[20px] border-border/80 bg-white/80 px-4 py-3 text-sm text-foreground outline-none transition focus-visible:border-primary/50 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-primary/10"
-                    id={dateId}
-                    onChange={(event) => {
-                      const nextDate = event.target.value
-                      onChange({
-                        date: nextDate,
-                        contextType: inferContextType(nextDate),
-                      })
-                    }}
-                    required
-                    type="date"
-                    value={draft.date}
-                  />
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        className={cn(
+                          'h-auto w-full justify-between rounded-[20px] border border-border/80 bg-white/80 px-4 py-3 text-sm font-normal text-foreground outline-none transition hover:bg-white focus-visible:border-primary/50 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-primary/10',
+                          !draft.date && 'text-muted-foreground',
+                        )}
+                        id={dateId}
+                        type="button"
+                        variant="outline"
+                      >
+                        {formatDateButtonLabel(draft.date)}
+                        <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-auto rounded-[24px] p-0">
+                      <Calendar
+                        autoFocus
+                        mode="single"
+                        onSelect={(selectedDate) => {
+                          if (!selectedDate) {
+                            return
+                          }
+
+                          const nextDate = formatDateValue(selectedDate)
+                          onChange({
+                            date: nextDate,
+                            contextType: inferContextType(nextDate),
+                          })
+                        }}
+                        selected={parseDateValue(draft.date)}
+                      />
+                    </PopoverContent>
+                  </Popover>
                 </div>
 
                 <div className="space-y-2">
@@ -212,7 +290,7 @@ export function ProgressEntryDialog({
 
               <DialogFooter className="flex-wrap justify-start gap-3 sm:justify-start">
                 <Button className="rounded-full px-5" type="submit">
-                  {isEditing ? '保存修改' : '保存这次推进'}
+                  {isEditing ? '保存修改' : '保存这次进展'}
                 </Button>
                 <Button
                   className="rounded-full"
@@ -226,9 +304,11 @@ export function ProgressEntryDialog({
             </form>
           ) : (
             <Alert className="space-y-4 rounded-[22px] border-border/70 bg-[#fcfaf5] p-5">
-              <AlertTitle className="font-medium text-primary">还不能直接记录推进</AlertTitle>
+              <AlertTitle className="font-medium text-primary">还不能直接记录本次进展</AlertTitle>
               <AlertDescription className="leading-7 text-muted-foreground">
-                还没有可绑定的主线，先去设置页补齐主线、阶段目标和下一步动作，再回来记录推进。
+                还没有可绑定的当前链条，先去设置页补齐当前{settings.taskLabel}
+                {shouldShowStage && `、${settings.stageLabel}`}
+                和 {settings.itemLabel}，再回来记录本次进展。
               </AlertDescription>
               <div className="col-start-1 flex flex-wrap gap-3">
                 <Button

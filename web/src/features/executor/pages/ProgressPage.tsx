@@ -3,11 +3,12 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatDateLabel } from '@/features/executor/store'
-import type { Goal, ProgressLog } from '@/features/executor/types'
+import type { ProgressLog, Task, WorkspaceSettings } from '@/features/executor/types'
 import { EmptyHint } from '../components/EmptyHint'
 
 interface ProgressPageProps {
-  mainGoal?: Goal
+  settings: WorkspaceSettings
+  currentTask?: Task
   progressLogs: ProgressLog[]
   onOpenProgress: () => void
   onEditProgress: (log: ProgressLog) => void
@@ -16,14 +17,15 @@ interface ProgressPageProps {
 }
 
 export function ProgressPage({
-  mainGoal,
+  settings,
+  currentTask,
   progressLogs,
   onOpenProgress,
   onEditProgress,
   onDeleteProgress,
   onNavigateSettings,
 }: ProgressPageProps) {
-  if (!mainGoal) {
+  if (!currentTask) {
     return (
       <Card className="rounded-[28px] border-white/70 bg-white/84 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
         <CardHeader className="space-y-4 pb-4">
@@ -32,18 +34,20 @@ export function ProgressPage({
             先完成启动设置
           </div>
           <div className="space-y-2">
-            <CardTitle className="font-display text-3xl">还不能直接记录推进</CardTitle>
+            <CardTitle className="font-display text-3xl">还不能直接记录本次进展</CardTitle>
             <p className="max-w-2xl text-[15px] leading-7 text-muted-foreground">
-              先建立当前主线，系统才能把这次推进静默绑定到正确目标上。完成下面 3 步后，记录入口就会恢复。
+              先建立当前{settings.taskLabel}，系统才能把这次进展静默绑定到正确对象上。完成下面两三步后，记录入口就会恢复。
             </p>
           </div>
         </CardHeader>
         <CardContent className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="rounded-[24px] border border-primary/10 bg-[linear-gradient(180deg,rgba(245,239,228,0.96),rgba(253,250,244,0.92))] p-5">
             <ol className="space-y-3 text-sm leading-7 text-primary">
-              <li>1. 在设置页创建一个当前主线。</li>
-              <li>2. 写下这一阶段要打到的可见结果。</li>
-              <li>3. 补 3-5 条下一步动作，选出唯一的立即行动。</li>
+              <li>{`1. 在设置页创建一个当前${settings.taskLabel}。`}</li>
+              {settings.hierarchyMode === 'three_level' && (
+                <li>{`2. 写下一个当前${settings.stageLabel}。`}</li>
+              )}
+              <li>{`${settings.hierarchyMode === 'three_level' ? '3' : '2'}. 补 3-5 条${settings.itemLabel}，并选出当前要做的一条。`}</li>
             </ol>
           </div>
 
@@ -51,11 +55,11 @@ export function ProgressPage({
             <div className="space-y-2">
               <p className="text-sm font-medium text-primary">为什么要先做这一步</p>
               <p className="text-sm leading-7 text-muted-foreground">
-                这个产品的核心是“单主线记录”。如果没有主线，继续填写只会让记录失去归属，也会让周统计失真。
+                这个产品的核心是围绕单一当前链条记录真实进展。如果没有当前{settings.taskLabel}，继续填写只会让记录失去归属，也会让周统计失真。
               </p>
             </div>
             <Button className="w-fit rounded-full px-5" onClick={onNavigateSettings} type="button">
-              去设置主线
+              去设置当前{settings.taskLabel}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
@@ -70,14 +74,14 @@ export function ProgressPage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-primary/75">
             <Clock className="h-4 w-4" />
-            <CardTitle className="text-[22px] text-primary">推进记录库</CardTitle>
+            <CardTitle className="text-[22px] text-primary">进展记录</CardTitle>
             <Badge className="border-primary/15 bg-[#f8f5ee] text-primary/70" variant="outline">
-              {mainGoal.name}
+              {currentTask.name}
             </Badge>
           </div>
           <Button className="rounded-full px-5" onClick={onOpenProgress} type="button">
             <Plus className="h-4 w-4" />
-            记录本次推进
+            记录本次进展
           </Button>
         </div>
       </CardHeader>
@@ -85,10 +89,7 @@ export function ProgressPage({
       <CardContent className="space-y-3">
         {progressLogs.length > 0 ? (
           progressLogs.map((log) => (
-            <div
-              key={log.id}
-              className="rounded-[22px] border border-border/70 bg-[#fdfcf8] p-4"
-            >
+            <div key={log.id} className="rounded-[22px] border border-border/70 bg-[#fdfcf8] p-4">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
@@ -129,8 +130,8 @@ export function ProgressPage({
           ))
         ) : (
           <EmptyHint
-            actionLabel="记录第一条推进"
-            description="这里会显示你最近的推进痕迹。它不是日志堆砌，而是你每周判断主线是否前进的依据。"
+            actionLabel="记录第一条进展"
+            description={`这里会显示你最近的进展痕迹。它不是日志堆砌，而是你每周判断当前${settings.taskLabel}是否真的往前走了的依据。`}
             onAction={onOpenProgress}
           />
         )}

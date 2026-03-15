@@ -6,6 +6,7 @@ import { createServer } from 'vite'
 let viteServer
 let storeModule
 let logicModule
+let seedModule
 
 function formatDate(date) {
   const year = date.getFullYear()
@@ -44,6 +45,7 @@ before(async () => {
 
   storeModule = await viteServer.ssrLoadModule('/src/features/executor/store.ts')
   logicModule = await viteServer.ssrLoadModule('/src/features/executor/logic.ts')
+  seedModule = await viteServer.ssrLoadModule('/src/features/executor/seed.ts')
 })
 
 after(async () => {
@@ -56,54 +58,48 @@ describe('executor store', () => {
     assert.equal(storeModule.inferContextType('2026-03-14'), 'weekend')
   })
 
-  it('returns immediate action by default flag and falls back to first ordered action', () => {
-    const actions = [
-      { id: 'a-2', goalId: 'goal-1', title: '第二步', isDefault: false, order: 2 },
-      { id: 'a-1', goalId: 'goal-1', title: '第一步', isDefault: false, order: 1 },
-      { id: 'a-3', goalId: 'goal-1', title: '第三步', isDefault: true, order: 3 },
-    ]
+  it('returns the active task, current stage and current execution item from the current chain', () => {
+    const state = seedModule.createSeedState()
 
-    const preferred = storeModule.getImmediateAction(actions, 'goal-1')
-    assert.equal(preferred.id, 'a-3')
-
-    const fallback = storeModule.getImmediateAction(
-      actions.map((action) => ({ ...action, isDefault: false })),
-      'goal-1',
+    const currentTask = storeModule.getCurrentTask(state.tasks, state.currentTaskId)
+    const currentStage = storeModule.getActiveStage(
+      state.stages,
+      currentTask?.id,
+      currentTask?.activeStageId,
     )
-    assert.equal(fallback.id, 'a-1')
+    const currentItem = storeModule.getNowItem(
+      state.executionItems,
+      currentTask?.id,
+      currentStage?.id,
+    )
+
+    assert.equal(currentTask?.name, 'Vibe Coding')
+    assert.equal(currentStage?.title, '把执行器做成能连续自用一周的 MVP 闭环')
+    assert.equal(currentItem?.title, '重做 Dashboard 的信息层级与视觉主次')
   })
 
-  it('filters progress logs by the active goal before building dashboard views', () => {
-    const logs = [
-      { id: '1', goalId: 'goal-1', date: '2026-03-10', note: 'a', contextType: 'weekday' },
-      { id: '2', goalId: 'goal-2', date: '2026-03-11', note: 'b', contextType: 'weekday' },
-      { id: '3', goalId: 'goal-1', date: '2026-03-12', note: 'c', contextType: 'weekday' },
+  it('filters progress logs and historical counts by task', () => {
+    const progressLogs = [
+      { id: '1', taskId: 'task-1', date: '2026-03-10', note: 'a', contextType: 'weekday' },
+      { id: '2', taskId: 'task-2', date: '2026-03-11', note: 'b', contextType: 'weekday' },
+      { id: '3', taskId: 'task-1', date: '2026-03-12', note: 'c', contextType: 'weekday' },
     ]
 
-    const filtered = storeModule.getProgressLogsForGoal(logs, 'goal-1')
+    const filtered = storeModule.getProgressLogsForTask(progressLogs, 'task-1')
 
     assert.deepEqual(
       filtered.map((log) => log.id),
       ['1', '3'],
     )
+    assert.equal(storeModule.getTaskProgressCount(progressLogs, 'task-1'), 2)
+    assert.equal(storeModule.getTaskProgressCount(progressLogs, 'task-2'), 1)
   })
 
-  it('counts historical progress only for the current main goal', () => {
+  it('builds a cumulative weekday and weekend breakdown', () => {
     const logs = [
-      { id: '1', goalId: 'goal-1', date: '2026-03-10', note: 'a', contextType: 'weekday' },
-      { id: '2', goalId: 'goal-2', date: '2026-03-11', note: 'b', contextType: 'weekday' },
-      { id: '3', goalId: 'goal-1', date: '2026-03-12', note: 'c', contextType: 'weekday' },
-    ]
-
-    assert.equal(storeModule.getGoalProgressCount(logs, 'goal-1'), 2)
-    assert.equal(storeModule.getGoalProgressCount(logs, 'goal-2'), 1)
-  })
-
-  it('builds a cumulative weekday and weekend breakdown for the current main goal', () => {
-    const logs = [
-      { id: '1', goalId: 'goal-1', date: '2026-03-10', note: 'a', contextType: 'weekday' },
-      { id: '2', goalId: 'goal-1', date: '2026-03-11', note: 'b', contextType: 'weekend' },
-      { id: '3', goalId: 'goal-1', date: '2026-03-12', note: 'c', contextType: 'weekday' },
+      { id: '1', taskId: 'task-1', date: '2026-03-10', note: 'a', contextType: 'weekday' },
+      { id: '2', taskId: 'task-1', date: '2026-03-11', note: 'b', contextType: 'weekend' },
+      { id: '3', taskId: 'task-1', date: '2026-03-12', note: 'c', contextType: 'weekday' },
     ]
 
     assert.deepEqual(storeModule.getProgressBreakdown(logs), {
@@ -113,41 +109,56 @@ describe('executor store', () => {
     })
   })
 
-  it('computes a healthy weekly status when weekday pushes are dominant', () => {
-    const logs = [
-      { id: '1', goalId: 'goal-1', date: getDateInCurrentWeek(0), note: 'a', contextType: 'weekday' },
-      { id: '2', goalId: 'goal-1', date: getDateInCurrentWeek(1), note: 'b', contextType: 'weekday' },
-      { id: '3', goalId: 'goal-1', date: getDateInCurrentWeek(2), note: 'c', contextType: 'weekday' },
+  it('tracks maintain touches separately from main progress logs', () => {
+    const maintainTouches = [
+      { id: '1', taskId: 'task-maintain', date: getDateInCurrentWeek(0) },
+      { id: '2', taskId: 'task-maintain', date: getDateInCurrentWeek(2) },
+      { id: '3', taskId: 'task-maintain', date: '2026-01-01' },
     ]
 
-    const stats = storeModule.getWeeklyStats(logs)
-    assert.equal(stats.totalCount, 3)
-    assert.equal(stats.statusText, '本周主线推进正常')
-    assert.equal(stats.statusVariant, 'success')
+    assert.equal(storeModule.hasMaintainTouchOnDate(maintainTouches, 'task-maintain', getDateInCurrentWeek(0)), true)
+    assert.equal(storeModule.hasMaintainTouchOnDate(maintainTouches, 'task-maintain', getDateInCurrentWeek(1)), false)
+    assert.equal(storeModule.getMaintainTouchCountInCurrentWeek(maintainTouches, 'task-maintain'), 2)
   })
 
-  it('computes a weekend-biased status when weekend pushes exceed weekday pushes', () => {
-    const logs = [
-      { id: '1', goalId: 'goal-1', date: getDateInCurrentWeek(5), note: 'a', contextType: 'weekend' },
-      { id: '2', goalId: 'goal-1', date: getDateInCurrentWeek(6), note: 'b', contextType: 'weekend' },
-      { id: '3', goalId: 'goal-1', date: getDateInCurrentWeek(0), note: 'c', contextType: 'weekday' },
+  it('computes weekly status variants from the current natural week', () => {
+    const healthyLogs = [
+      { id: '1', taskId: 'task-1', date: getDateInCurrentWeek(0), note: 'a', contextType: 'weekday' },
+      { id: '2', taskId: 'task-1', date: getDateInCurrentWeek(1), note: 'b', contextType: 'weekday' },
+      { id: '3', taskId: 'task-1', date: getDateInCurrentWeek(2), note: 'c', contextType: 'weekday' },
     ]
 
-    const stats = storeModule.getWeeklyStats(logs)
-    assert.equal(stats.totalCount, 3)
-    assert.equal(stats.statusText, '本周推进偏依赖周末')
-    assert.equal(stats.statusVariant, 'warning')
-  })
-
-  it('computes an insufficient-touch status when weekly pushes are below threshold', () => {
-    const logs = [
-      { id: '1', goalId: 'goal-1', date: getDateInCurrentWeek(0), note: 'a', contextType: 'weekday' },
+    const weekendBiasedLogs = [
+      { id: '1', taskId: 'task-1', date: getDateInCurrentWeek(5), note: 'a', contextType: 'weekend' },
+      { id: '2', taskId: 'task-1', date: getDateInCurrentWeek(6), note: 'b', contextType: 'weekend' },
+      { id: '3', taskId: 'task-1', date: getDateInCurrentWeek(0), note: 'c', contextType: 'weekday' },
     ]
 
-    const stats = storeModule.getWeeklyStats(logs)
-    assert.equal(stats.totalCount, 1)
-    assert.equal(stats.statusText, '本周主线触达不足')
-    assert.equal(stats.statusVariant, 'destructive')
+    const insufficientLogs = [
+      { id: '1', taskId: 'task-1', date: getDateInCurrentWeek(0), note: 'a', contextType: 'weekday' },
+    ]
+
+    assert.deepEqual(storeModule.getWeeklyStats(healthyLogs), {
+      totalCount: 3,
+      weekdayCount: 3,
+      weekendCount: 0,
+      statusText: '本周状态正常',
+      statusVariant: 'success',
+    })
+    assert.deepEqual(storeModule.getWeeklyStats(weekendBiasedLogs), {
+      totalCount: 3,
+      weekdayCount: 1,
+      weekendCount: 2,
+      statusText: '本周更依赖周末',
+      statusVariant: 'warning',
+    })
+    assert.deepEqual(storeModule.getWeeklyStats(insufficientLogs), {
+      totalCount: 1,
+      weekdayCount: 1,
+      weekendCount: 0,
+      statusText: '本周触达不足',
+      statusVariant: 'destructive',
+    })
   })
 
   it('falls back gracefully when formatting invalid dates', () => {
@@ -155,10 +166,16 @@ describe('executor store', () => {
     assert.equal(storeModule.formatDateLabel('invalid-date'), 'invalid-date')
   })
 
-  it('migrates legacy unversioned payload into normalized state', () => {
+  it('migrates legacy goal-based payload into normalized task-stage-item state', () => {
     const legacyState = {
       goals: [
-        { id: 'goal-1', name: '主线A', type: 'main', active: true },
+        {
+          id: 'goal-1',
+          name: '主线A',
+          type: 'main',
+          active: true,
+          currentStage: '把首页真正做完',
+        },
         { id: 'goal-2', name: '主线B', type: 'main', active: true },
         { id: 'goal-m', name: '维持项', type: 'maintain', active: true },
       ],
@@ -177,44 +194,76 @@ describe('executor store', () => {
     const migrated = storeModule.migrateExecutorState(legacyState)
     assert.ok(migrated)
 
-    const activeMainGoals = migrated.goals.filter((goal) => goal.type === 'main' && goal.active)
-    assert.equal(activeMainGoals.length, 1)
-    assert.equal(migrated.goals.find((goal) => goal.id === 'goal-m').active, false)
+    assert.equal(migrated.currentTaskId, 'goal-1')
 
-    const goalActions = migrated.nextActions.filter((action) => action.goalId === 'goal-1')
-    assert.equal(goalActions.length, 2)
-    assert.equal(goalActions[0].title, '未命名动作')
-    assert.equal(goalActions.filter((action) => action.isDefault).length, 1)
+    const maintainTask = migrated.tasks.find((task) => task.id === 'goal-m')
+    assert.equal(maintainTask?.name, '维持项')
+    assert.equal(maintainTask?.activeStageId, undefined)
+    assert.deepEqual(migrated.maintainTouchLogs, [])
+
+    const focusStage = migrated.stages.find((stage) => stage.taskId === 'goal-1')
+    assert.equal(focusStage?.title, '把首页真正做完')
+
+    const stageItems = migrated.executionItems.filter((item) => item.taskId === 'goal-1')
+    assert.equal(stageItems.length, 2)
+    assert.equal(stageItems[0].title, '未命名执行事项')
+    assert.equal(stageItems.filter((item) => item.isNow).length, 1)
 
     assert.equal(migrated.progressLogs.length, 2)
-    assert.equal(migrated.progressLogs[1].note, '未填写推进内容')
+    assert.equal(migrated.progressLogs[1].note, '未填写进展内容')
     assert.match(migrated.progressLogs[1].date, /^\d{4}-\d{2}-\d{2}$/)
+    assert.ok(migrated.progressLogs.every((log) => log.taskId === 'goal-1'))
   })
 
-  it('migrates old versioned payload by using its state field', () => {
-    const versionedPayload = {
-      version: 1,
+  it('migrates versioned legacy payload through the same normalization path', () => {
+    const migrated = storeModule.migrateExecutorState({
+      version: 2,
       state: {
         goals: [{ id: 'goal-1', name: '主线A', type: 'main', active: false }],
         nextActions: [],
         progressLogs: [],
       },
-    }
+    })
 
-    const migrated = storeModule.migrateExecutorState(versionedPayload)
     assert.ok(migrated)
-    assert.equal(migrated.goals.length, 1)
-    assert.equal(migrated.goals[0].active, true)
+    assert.equal(migrated.tasks.length, 1)
+    assert.equal(migrated.currentTaskId, 'goal-1')
+    assert.equal(migrated.tasks[0].activeStageId, 'stage-goal-1-1')
+    assert.equal(migrated.stages.length, 1)
+    assert.deepEqual(migrated.maintainTouchLogs, [])
+  })
+
+  it('serializes and parses backup payload in current format', () => {
+    const currentState = seedModule.createSeedState()
+    const serialized = storeModule.serializeExecutorBackup(currentState)
+    const parsed = JSON.parse(serialized)
+
+    assert.equal(parsed.version, storeModule.EXECUTOR_STORAGE_VERSION)
+    assert.ok(parsed.state)
+
+    const restored = storeModule.parseExecutorBackup(serialized)
+    assert.ok(restored)
+    assert.equal(restored.tasks.length, currentState.tasks.length)
+    assert.equal(restored.stages.length, currentState.stages.length)
+    assert.equal(restored.executionItems.length, currentState.executionItems.length)
+    assert.equal(restored.progressLogs.length, currentState.progressLogs.length)
+    assert.equal(restored.maintainTouchLogs.length, currentState.maintainTouchLogs.length)
+  })
+
+  it('returns null when backup file content is invalid', () => {
+    assert.equal(storeModule.parseExecutorBackup('not-json'), null)
+    assert.equal(storeModule.parseExecutorBackup(JSON.stringify({ foo: 'bar' })), null)
   })
 })
 
 describe('executor logic', () => {
-  it('creates a progress draft from the current immediate action', () => {
+  it('creates a progress draft from the current execution item', () => {
     const draft = logicModule.createProgressDraft({
-      id: 'action-1',
-      goalId: 'goal-1',
+      id: 'item-1',
+      taskId: 'task-1',
+      stageId: 'stage-1',
       title: '先完成这一条',
-      isDefault: true,
+      isNow: true,
       order: 1,
     })
 
@@ -223,53 +272,84 @@ describe('executor logic', () => {
     assert.ok(draft.date)
   })
 
-  it('normalizes goal actions into a single immediate action with sequential order', () => {
-    const actions = [
-      { id: 'a-3', goalId: 'goal-1', title: '第三步', isDefault: false, order: 5 },
-      { id: 'a-1', goalId: 'goal-1', title: '第一步', isDefault: false, order: 2 },
-      { id: 'a-2', goalId: 'goal-1', title: '第二步', isDefault: true, order: 4 },
-      { id: 'b-1', goalId: 'goal-2', title: '其他目标', isDefault: true, order: 1 },
+  it('normalizes task stages into a single active stage with sequential order', () => {
+    const stages = [
+      { id: 'stage-3', taskId: 'task-1', title: '第三阶段', kind: 'user', active: false, order: 5 },
+      { id: 'stage-1', taskId: 'task-1', title: '第一阶段', kind: 'user', active: false, order: 2 },
+      { id: 'stage-2', taskId: 'task-1', title: '第二阶段', kind: 'user', active: true, order: 4 },
+      { id: 'stage-b', taskId: 'task-2', title: '别的任务', kind: 'user', active: true, order: 1 },
     ]
 
-    const normalized = logicModule.normalizeGoalActions(actions, 'goal-1', 'a-1')
-    const goalActions = normalized.filter((action) => action.goalId === 'goal-1')
+    const normalized = logicModule.normalizeTaskStages(stages, 'task-1', 'stage-1')
+    const taskStages = normalized.filter((stage) => stage.taskId === 'task-1')
 
     assert.deepEqual(
-      goalActions.map((action) => ({
-        id: action.id,
-        order: action.order,
-        isDefault: action.isDefault,
+      taskStages.map((stage) => ({
+        id: stage.id,
+        order: stage.order,
+        active: stage.active,
       })),
       [
-        { id: 'a-1', order: 1, isDefault: true },
-        { id: 'a-2', order: 2, isDefault: false },
-        { id: 'a-3', order: 3, isDefault: false },
+        { id: 'stage-1', order: 1, active: true },
+        { id: 'stage-2', order: 2, active: false },
+        { id: 'stage-3', order: 3, active: false },
       ],
     )
   })
 
-  it('moves actions while preserving the current immediate action', () => {
-    const actions = [
-      { id: 'a-1', goalId: 'goal-1', title: '第一步', isDefault: true, order: 1 },
-      { id: 'a-2', goalId: 'goal-1', title: '第二步', isDefault: false, order: 2 },
-      { id: 'a-3', goalId: 'goal-1', title: '第三步', isDefault: false, order: 3 },
+  it('normalizes execution items into a single now item with sequential order', () => {
+    const items = [
+      { id: 'item-3', taskId: 'task-1', stageId: 'stage-1', title: '第三步', isNow: false, order: 5 },
+      { id: 'item-1', taskId: 'task-1', stageId: 'stage-1', title: '第一步', isNow: false, order: 2 },
+      { id: 'item-2', taskId: 'task-1', stageId: 'stage-1', title: '第二步', isNow: true, order: 4 },
+      { id: 'item-b', taskId: 'task-2', stageId: 'stage-2', title: '别的阶段', isNow: true, order: 1 },
     ]
 
-    const moved = logicModule.moveGoalAction(actions, 'goal-1', 'a-3', 'up')
+    const normalized = logicModule.normalizeStageExecutionItems(items, 'stage-1', 'item-1')
+    const stageItems = normalized.filter((item) => item.stageId === 'stage-1')
 
     assert.deepEqual(
-      moved
-        .filter((action) => action.goalId === 'goal-1')
-        .map((action) => ({
-          id: action.id,
-          order: action.order,
-          isDefault: action.isDefault,
-        })),
+      stageItems.map((item) => ({
+        id: item.id,
+        order: item.order,
+        isNow: item.isNow,
+      })),
       [
-        { id: 'a-1', order: 1, isDefault: true },
-        { id: 'a-3', order: 2, isDefault: false },
-        { id: 'a-2', order: 3, isDefault: false },
+        { id: 'item-1', order: 1, isNow: true },
+        { id: 'item-2', order: 2, isNow: false },
+        { id: 'item-3', order: 3, isNow: false },
       ],
     )
+  })
+
+  it('reorders execution items by drag target while keeping the current now item pinned first', () => {
+    const items = [
+      { id: 'item-1', taskId: 'task-1', stageId: 'stage-1', title: '现在就做', isNow: true, order: 1 },
+      { id: 'item-2', taskId: 'task-1', stageId: 'stage-1', title: '第二步', isNow: false, order: 2 },
+      { id: 'item-3', taskId: 'task-1', stageId: 'stage-1', title: '第三步', isNow: false, order: 3 },
+    ]
+
+    const reordered = logicModule.reorderStageExecutionItem(items, 'stage-1', 'item-3', 'item-2')
+    const stageItems = reordered.filter((item) => item.stageId === 'stage-1')
+
+    assert.deepEqual(
+      stageItems.map((item) => item.id),
+      ['item-1', 'item-3', 'item-2'],
+    )
+    assert.equal(stageItems[0].isNow, true)
+  })
+
+  it('clears execution item references from logs without touching unrelated logs', () => {
+    const logs = [
+      { id: 'log-1', taskId: 'task-1', executionItemId: 'item-1' },
+      { id: 'log-2', taskId: 'task-1', executionItemId: 'item-2' },
+      { id: 'log-3', taskId: 'task-1' },
+    ]
+
+    const cleared = logicModule.clearExecutionItemReference(logs, 'item-1')
+
+    assert.equal(cleared[0].executionItemId, undefined)
+    assert.equal(cleared[1].executionItemId, 'item-2')
+    assert.equal(cleared[2].executionItemId, undefined)
   })
 })
