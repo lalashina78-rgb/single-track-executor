@@ -47,6 +47,41 @@ export function normalizeTaskStages(
   ]
 }
 
+export function reorderTaskStage(
+  stages: Stage[],
+  taskId: string,
+  sourceStageId: string,
+  targetStageId: string,
+) {
+  if (sourceStageId === targetStageId) {
+    return stages
+  }
+
+  const taskStages = stages
+    .filter((stage) => stage.taskId === taskId)
+    .sort((left, right) => left.order - right.order)
+  const sourceIndex = taskStages.findIndex((stage) => stage.id === sourceStageId)
+  const targetIndex = taskStages.findIndex((stage) => stage.id === targetStageId)
+
+  if (sourceIndex === -1 || targetIndex === -1) {
+    return stages
+  }
+
+  const reorderedStages = [...taskStages]
+  const [sourceStage] = reorderedStages.splice(sourceIndex, 1)
+  const nextTargetIndex = reorderedStages.findIndex((stage) => stage.id === targetStageId)
+  reorderedStages.splice(nextTargetIndex, 0, sourceStage)
+
+  const unrelatedStages = stages.filter((stage) => stage.taskId !== taskId)
+  const activeStageId = reorderedStages.find((stage) => stage.active)?.id ?? reorderedStages[0]?.id
+
+  return normalizeTaskStages(
+    [...unrelatedStages, ...reorderedStages.map((stage, index) => ({ ...stage, order: index + 1 }))],
+    taskId,
+    activeStageId,
+  )
+}
+
 export function normalizeStageExecutionItems(
   executionItems: ExecutionItem[],
   stageId: string,

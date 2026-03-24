@@ -62,6 +62,12 @@
 - 用途: 空状态提示,可带一个行动按钮
 - 适用场景: 没有下一步动作、没有维持项、没有记录时的提示区
 
+### `src/features/executor/components/EmptyStatePanel.tsx`
+
+- `EmptyStatePanel`
+- 用途: 更显眼的缺省占位面板,支持图标、标题、说明和不同布局
+- 适用场景: 首页主区块空状态、需要明显区分“暂无内容”和普通说明的区域
+
 ### `src/features/executor/components/StatBar.tsx`
 
 - `StatBar`
@@ -74,3 +80,9 @@
 - 用途: 推进记录的录入与编辑弹窗
 - 适用场景: 新增推进、编辑推进
 - 备注: 若后续出现更多弹窗表单,优先复用其结构模式与表单样式,不要重新拼一套弹窗骨架
+
+### `src/features/executor/components/MaintainTaskDetailDialog.tsx`
+
+- `MaintainTaskDetailDialog`
+- 用途: 继续维持任务的只读事项列表弹窗
+- 适用场景: 首页继续维持任务卡片点开后查看当前阶段与事项,并对单条事项记录进展

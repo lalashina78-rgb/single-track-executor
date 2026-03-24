@@ -1,7 +1,8 @@
-import { BarChart3, CheckCircle2, Clock, Leaf, Settings2, Target } from 'lucide-react'
+import { BarChart3, CheckCircle2, Clock, Leaf, Plus, Settings2, Sprout, Target } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 import {
   formatDateLabel,
   getWeeklyStats,
@@ -10,6 +11,7 @@ import {
 import type { ExecutionItem, ProgressLog, Stage, Task, WorkspaceSettings } from '@/features/executor/types'
 import type { MaintainTaskTouchState } from '@/features/executor/useExecutorApp'
 import { EmptyHint } from '../components/EmptyHint'
+import { EmptyStatePanel } from '../components/EmptyStatePanel'
 import { StatBar } from '../components/StatBar'
 
 interface DashboardPageProps {
@@ -25,7 +27,20 @@ interface DashboardPageProps {
   isThreeLevel: boolean
   onOpenProgress: (prefillNote?: string) => void
   onNavigateSettings: () => void
+  onOpenMaintainTask: (taskId: string) => void
   onToggleMaintainTaskTouch: (taskId: string) => void
+}
+
+function getMaintainTaskStatusLabel(touchedToday: boolean, lastTouchedDate?: string) {
+  if (touchedToday) {
+    return '今天已触达'
+  }
+
+  if (lastTouchedDate) {
+    return `上次触达 ${formatDateLabel(lastTouchedDate)}`
+  }
+
+  return '还没有触达记录'
 }
 
 export function DashboardPage({
@@ -41,6 +56,7 @@ export function DashboardPage({
   isThreeLevel,
   onOpenProgress,
   onNavigateSettings,
+  onOpenMaintainTask,
   onToggleMaintainTaskTouch,
 }: DashboardPageProps) {
   const recentLogs = progressLogs.slice(0, 2)
@@ -53,7 +69,7 @@ export function DashboardPage({
             <Target className="h-4 w-4" />
             首次启动路径
           </div>
-          <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,0.7fr)]">
             <div className="space-y-3">
               <CardTitle className="font-display text-3xl sm:text-4xl">
                 先把当前核心任务立起来。
@@ -90,53 +106,62 @@ export function DashboardPage({
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1.18fr_0.82fr]">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,0.7fr)]">
       <div className="space-y-6">
         <Card className="rounded-[30px] border-white/70 bg-white/84 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
           <CardContent className="space-y-6 p-7 sm:p-8">
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(240px,0.7fr)] lg:items-start">
               <div className="space-y-4">
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary/58">
-                    当前{settings.taskLabel}
-                  </p>
-                  <CardTitle className="font-display text-4xl text-primary sm:text-[44px] sm:leading-[1.08]">
+                <div className="flex items-center gap-2 text-primary/75">
+                  <Target className="h-4 w-4" />
+                  <CardTitle className="text-[22px] leading-none text-primary">
                     {currentTask.name}
                   </CardTitle>
                 </div>
 
                 {isThreeLevel && (
-                  <div className="rounded-[24px] border border-border/70 bg-[#f8f4eb] p-4 text-primary">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary/58">
-                      当前{settings.stageLabel}
-                    </p>
-                    <p className="mt-2 text-sm leading-7">
-                      {currentStage?.title?.trim() || `还没有当前${settings.stageLabel}`}
-                    </p>
-                  </div>
+                  <p
+                    className="max-w-[32rem] text-sm leading-7 text-muted-foreground"
+                    style={{
+                      display: '-webkit-box',
+                      WebkitBoxOrient: 'vertical',
+                      WebkitLineClamp: 2,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <span className="font-semibold text-primary">当前阶段：</span>
+                    {currentStage?.title?.trim() || `还没有当前${settings.stageLabel}`}
+                  </p>
                 )}
               </div>
 
-              <div className="rounded-[26px] border border-border/70 bg-[linear-gradient(180deg,rgba(249,245,237,1),rgba(243,238,228,1))] p-5 text-primary">
-                <div className="flex items-baseline gap-1 text-primary">
-                  <span className="text-base font-semibold">本周累计：</span>
-                  <span className="font-display text-[30px] leading-none">
-                    {weeklyStats.totalCount}次
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <Badge variant={weeklyStats.statusVariant === 'success' ? 'success' : 'outline'}>
-                    {weeklyStats.statusText}
-                  </Badge>
-                </div>
-                <div className="mt-4 space-y-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-primary/60">工作日</span>
-                    <strong>{weeklyStats.weekdayCount}</strong>
+              <div className="rounded-[20px] border border-border/20 bg-[linear-gradient(180deg,rgba(249,245,237,1),rgba(243,238,228,1))] px-6 py-2 text-primary">
+                <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+                  <div className="flex flex-col items-center justify-center text-center">
+                    <span className="text-[22px] font-semibold leading-none text-primary">
+                      {weeklyStats.totalCount}
+                    </span>
+                    <span className="text-sm font-medium leading-7 text-muted-foreground">
+                      本周累计
+                    </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-primary/60">周末</span>
-                    <strong>{weeklyStats.weekendCount}</strong>
+                  <div className="space-y-0">
+                    <div className="grid grid-cols-[1fr_auto] items-center gap-4">
+                      <span className="text-sm font-medium leading-7 text-muted-foreground">
+                        工作日
+                      </span>
+                      <strong className="text-sm font-medium leading-7 text-muted-foreground">
+                        {weeklyStats.weekdayCount}
+                      </strong>
+                    </div>
+                    <div className="grid grid-cols-[1fr_auto] items-center gap-4">
+                      <span className="text-sm font-medium leading-7 text-muted-foreground">
+                        周末
+                      </span>
+                      <strong className="text-sm font-medium leading-7 text-muted-foreground">
+                        {weeklyStats.weekendCount}
+                      </strong>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -146,14 +171,16 @@ export function DashboardPage({
               <div className="rounded-[30px] bg-[linear-gradient(180deg,rgba(78,93,61,0.96),rgba(97,111,78,0.92))] p-6 text-white shadow-[0_18px_60px_rgba(78,93,61,0.24)]">
                 {nowItem ? (
                   <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="max-w-xl space-y-1.5">
-                      <p className="text-[22px] font-semibold tracking-[0.02em] text-white">
+                    <div className="max-w-xl space-y-3">
+                      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-white/68">
                         现在就做这件事情
                       </p>
-                      <p className="text-sm leading-7 text-white/84">{nowItem.title}</p>
-                      {nowItem.plannedAt && (
-                        <p className="text-xs uppercase tracking-[0.14em] text-white/64">
-                          计划时间 {nowItem.plannedAt}
+                      <p className="text-[28px] font-semibold leading-[1.28] tracking-[0.01em] text-white sm:text-[34px]">
+                        {nowItem.title}
+                      </p>
+                      {nowItem.remark && (
+                        <p className="text-sm leading-7 text-white/72">
+                          {nowItem.remark}
                         </p>
                       )}
                     </div>
@@ -167,24 +194,28 @@ export function DashboardPage({
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="max-w-xl space-y-1.5">
-                      <p className="text-[22px] font-semibold tracking-[0.02em] text-white">
+                  <div className="space-y-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-white/68">
                         现在就做这件事情
                       </p>
-                      <p className="text-sm leading-7 text-white/82">
-                        现在还没有当前执行入口。先去设置页补齐 {settings.itemLabel}，再选出唯一的开始点。
-                      </p>
+                      <Button
+                        className="self-start rounded-full border-white/20 bg-white/10 text-white hover:bg-white/15 sm:self-auto"
+                        onClick={onNavigateSettings}
+                        type="button"
+                        variant="outline"
+                      >
+                        <Plus className="h-4 w-4" />
+                        添加执行事项
+                      </Button>
                     </div>
-                    <Button
-                      className="rounded-full border-white/20 bg-white/10 text-white hover:bg-white/15"
-                      onClick={onNavigateSettings}
-                      type="button"
-                      variant="outline"
-                    >
-                      <Settings2 className="h-4 w-4" />
-                      去补{settings.itemLabel}
-                    </Button>
+                    <EmptyStatePanel
+                      className="py-8"
+                      icon={Sprout}
+                      layout="centered"
+                      title="暂无执行事项"
+                      tone="inverse"
+                    />
                   </div>
                 )}
               </div>
@@ -204,9 +235,9 @@ export function DashboardPage({
                           <p className="text-[14px] leading-7 text-primary">
                             {`${index + 2}`.padStart(2, '0')} {item.title}
                           </p>
-                          {item.plannedAt && (
-                            <p className="text-xs tracking-[0.14em] text-muted-foreground">
-                              计划时间 {item.plannedAt}
+                          {item.remark && (
+                            <p className="text-sm leading-7 text-muted-foreground">
+                              {item.remark}
                             </p>
                           )}
                         </div>
@@ -227,48 +258,76 @@ export function DashboardPage({
       </div>
 
       <div className="space-y-6">
-        <Card className="rounded-[28px] border-white/70 bg-white/82 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
-          <CardContent className="space-y-4 p-7">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-primary/75">
-                <Leaf className="h-4 w-4" />
-                <CardTitle className="text-[22px] leading-none text-primary">继续维持任务</CardTitle>
-              </div>
-              <p className="text-sm leading-7 text-muted-foreground">
-                继续存在，但不需要抢走当前核心任务的注意力
-              </p>
+        <Card className="rounded-[28px] border-white/70 bg-white/78 shadow-[0_16px_48px_rgba(74,64,52,0.07)]">
+          <CardContent className="space-y-5 p-7">
+            <div className="flex items-center gap-2 text-primary/75">
+              <Leaf className="h-4 w-4" />
+              <CardTitle className="text-[22px] leading-none text-primary">继续维持任务</CardTitle>
             </div>
             {maintainTaskTouchStates.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {maintainTaskTouchStates.map(({ task, touchedToday, weeklyTouchCount, lastTouchedDate }) => (
-                  <button
-                    className="flex w-full items-center justify-between gap-3 rounded-[20px] border border-border/70 bg-[#fdfcf8] px-4 py-3 text-left transition hover:border-primary/20 hover:bg-white"
+                  <div
+                    aria-label={`打开${task.name}的事项列表`}
+                    className={cn(
+                      'group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[20px] border px-4 py-3 text-left transition duration-200',
+                      touchedToday
+                        ? 'border-primary/10 bg-[linear-gradient(180deg,rgba(250,248,242,0.9),rgba(245,240,231,0.96))] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] hover:border-primary/14 hover:bg-[linear-gradient(180deg,rgba(252,250,245,0.94),rgba(246,241,234,0.98))]'
+                        : 'border-transparent bg-[linear-gradient(180deg,rgba(249,246,239,0.86),rgba(252,250,245,0.92))] hover:border-primary/10 hover:bg-white hover:shadow-[0_10px_24px_rgba(91,78,62,0.06)]',
+                    )}
                     key={task.id}
-                    onClick={() => onToggleMaintainTaskTouch(task.id)}
-                    type="button"
+                    onClick={() => onOpenMaintainTask(task.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        onOpenMaintainTask(task.id)
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-primary">{task.name}</p>
-                      <p className="mt-1 text-xs leading-6 text-muted-foreground">
-                        {touchedToday
-                          ? '今天已经碰过它了，再点一次可取消。'
-                          : lastTouchedDate
-                            ? `上次触达 ${formatDateLabel(lastTouchedDate)}`
-                            : '今天如果只是轻轻维持一下，也可以在这里点一下。'}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-2">
-                      <Badge
-                        className="rounded-full px-3 py-1"
-                        variant={touchedToday ? 'success' : 'outline'}
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <p
+                          className={cn(
+                            'truncate text-[15px] font-semibold',
+                            touchedToday ? 'text-primary/86' : 'text-primary',
+                          )}
+                        >
+                          {task.name}
+                        </p>
+                      </div>
+                      <div
+                        className={cn(
+                          'flex flex-wrap items-center gap-x-3 gap-y-1 text-xs',
+                          touchedToday ? 'text-primary/58' : 'text-muted-foreground',
+                        )}
                       >
-                        {touchedToday ? '今日已触达' : '点一下记今日触达'}
-                      </Badge>
-                      <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                        本周 {weeklyTouchCount} 天
-                      </span>
+                        <span>{getMaintainTaskStatusLabel(touchedToday, lastTouchedDate)}</span>
+                        <span className="text-primary/35">·</span>
+                        <span>{`本周 ${weeklyTouchCount} 次`}</span>
+                      </div>
                     </div>
-                  </button>
+                    <div className="flex shrink-0 items-center">
+                      <Button
+                        className={cn(
+                          'rounded-full px-3.5 py-1.5 text-[12px] font-medium transition',
+                          touchedToday
+                            ? 'border-primary/12 bg-[rgba(82,96,62,0.06)] text-primary/72 shadow-none'
+                            : 'border-primary/18 bg-white/72 text-primary group-hover:bg-white',
+                        )}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onToggleMaintainTaskTouch(task.id)
+                        }}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        {touchedToday ? '今日已记' : '今日触达'}
+                      </Button>
+                    </div>
+                  </div>
                 ))}
               </div>
             ) : (

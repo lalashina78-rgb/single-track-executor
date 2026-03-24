@@ -142,22 +142,16 @@ describe('executor store', () => {
       totalCount: 3,
       weekdayCount: 3,
       weekendCount: 0,
-      statusText: '本周状态正常',
-      statusVariant: 'success',
     })
     assert.deepEqual(storeModule.getWeeklyStats(weekendBiasedLogs), {
       totalCount: 3,
       weekdayCount: 1,
       weekendCount: 2,
-      statusText: '本周更依赖周末',
-      statusVariant: 'warning',
     })
     assert.deepEqual(storeModule.getWeeklyStats(insufficientLogs), {
       totalCount: 1,
       weekdayCount: 1,
       weekendCount: 0,
-      statusText: '本周触达不足',
-      statusVariant: 'destructive',
     })
   })
 

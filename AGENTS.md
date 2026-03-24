@@ -34,7 +34,7 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 - **执行事项**: 为降低启动摩擦而提前写下的具体起步动作
 - **现在就做这件事情**: 执行事项里当前唯一被高亮、默认先做的一条
 - **进展记录**: 对一次真实进展的最小记录单位,只记录做了什么进展,不记录时长
-- **本周状态**: 系统基于当前自然周统计结果给出的唯一状态结论
+- **周统计**: 系统基于当前自然周统计得到的进展次数摘要
 - **结构模式**: 全局层级模式。支持 `two_level` (任务 -> 执行事项) 和 `three_level` (任务 -> 阶段目标 -> 执行事项)
 
 术语使用约定:
@@ -99,7 +99,7 @@ interface ExecutorState {
 约束:
 - 同一时间只能有一个 `currentTaskId`
 - 任意任务都可以保留自己的阶段目标与执行事项链条
-- 只有 `currentTaskId` 对应任务参与首页主展示、默认进展绑定与本周状态统计
+- 只有 `currentTaskId` 对应任务参与首页主展示、默认进展绑定与周统计
 
 ### Stage
 ```typescript
@@ -173,7 +173,7 @@ interface MaintainTouchLog {
 约束:
 - 只用于继续维持任务,不用于当前核心任务
 - 同一继续维持任务同一天最多保留一条
-- 不参与当前核心任务的本周状态与进展统计
+- 不参与当前核心任务的周统计与进展统计
 
 ## 稳定交互规则
 
@@ -212,11 +212,6 @@ interface MaintainTouchLog {
 - `totalCount`: 进展总次数
 - `weekdayCount`: 工作日进展次数
 - `weekendCount`: 周末进展次数
-
-本周状态规则:
-- **正常**: `totalCount >= 3 && weekdayCount >= weekendCount`
-- **偏依赖周末**: `totalCount > 0 && weekendCount > weekdayCount`
-- **触达不足**: `totalCount < 3`
 
 补充说明:
 - 自然周按周一到周日计算

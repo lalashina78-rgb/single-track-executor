@@ -40,7 +40,7 @@ export function ProgressPage({
             </p>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+        <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
           <div className="rounded-[24px] border border-primary/10 bg-[linear-gradient(180deg,rgba(245,239,228,0.96),rgba(253,250,244,0.92))] p-5">
             <ol className="space-y-3 text-sm leading-7 text-primary">
               <li>{`1. 在设置页创建一个当前${settings.taskLabel}。`}</li>

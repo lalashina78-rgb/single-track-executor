@@ -5,6 +5,7 @@ import {
   createProgressDraft,
   normalizeStageExecutionItems,
   normalizeTaskStages,
+  reorderTaskStage,
   reorderStageExecutionItem,
 } from '@/features/executor/logic'
 import {
@@ -51,6 +52,13 @@ export interface MaintainTaskTouchState {
   touchedToday: boolean
   weeklyTouchCount: number
   lastTouchedDate?: string
+}
+
+interface ProgressEntryTarget {
+  taskId: string
+  stageId?: string
+  executionItemId?: string
+  allowCompleteImmediateAction: boolean
 }
 
 function createStageForTask(taskId: string, timestamp: string, hierarchyMode: HierarchyMode): Stage {
@@ -109,10 +117,8 @@ export function useExecutorApp() {
   const [isProgressDialogOpen, setIsProgressDialogOpen] = useState(false)
   const [editingLogId, setEditingLogId] = useState<string | null>(null)
   const [progressDraft, setProgressDraft] = useState<ProgressDraft>(() => createProgressDraft())
-  const [newFocusTaskName, setNewFocusTaskName] = useState('')
-  const [newMaintainTaskName, setNewMaintainTaskName] = useState('')
-  const [newStageTitle, setNewStageTitle] = useState('')
-  const [newExecutionItemTitle, setNewExecutionItemTitle] = useState('')
+  const [progressEntryTarget, setProgressEntryTarget] = useState<ProgressEntryTarget | null>(null)
+  const [selectedMaintainTaskId, setSelectedMaintainTaskId] = useState<string | null>(null)
 
   useEffect(() => {
     saveExecutorState(state)
@@ -140,18 +146,56 @@ export function useExecutorApp() {
   const currentTaskProgressCount = getTaskProgressCount(state.progressLogs, currentTask?.id)
   const historyStats = getProgressBreakdown(currentTaskProgressLogs)
   const tasks = state.tasks
-  const maintainTaskTouchStates: MaintainTaskTouchState[] = maintainTasks.map((task) => {
-    const taskTouchLogs = getMaintainTouchLogsForTask(state.maintainTouchLogs, task.id)
+  const maintainTaskTouchStates: MaintainTaskTouchState[] = maintainTasks
+    .map((task) => {
+      const taskTouchLogs = getMaintainTouchLogsForTask(state.maintainTouchLogs, task.id)
 
-    return {
-      task,
-      touchedToday: hasMaintainTouchOnDate(state.maintainTouchLogs, task.id, todayDate),
-      weeklyTouchCount: getMaintainTouchCountInCurrentWeek(state.maintainTouchLogs, task.id),
-      lastTouchedDate: taskTouchLogs[0]?.date,
-    }
-  })
+      return {
+        task,
+        touchedToday: hasMaintainTouchOnDate(state.maintainTouchLogs, task.id, todayDate),
+        weeklyTouchCount: getMaintainTouchCountInCurrentWeek(state.maintainTouchLogs, task.id),
+        lastTouchedDate: taskTouchLogs[0]?.date,
+      }
+    })
+    .sort((left, right) => {
+      if (left.touchedToday !== right.touchedToday) {
+        return left.touchedToday ? 1 : -1
+      }
+
+      if (!left.lastTouchedDate && !right.lastTouchedDate) {
+        return left.task.createdAt.localeCompare(right.task.createdAt)
+      }
+
+      if (!left.lastTouchedDate) {
+        return -1
+      }
+
+      if (!right.lastTouchedDate) {
+        return 1
+      }
+
+      return left.lastTouchedDate.localeCompare(right.lastTouchedDate)
+    })
   const isEditingProgress = editingLogId !== null
   const isThreeLevel = settings.hierarchyMode === 'three_level'
+  const selectedMaintainTask = selectedMaintainTaskId
+    ? state.tasks.find((task) => task.id === selectedMaintainTaskId)
+    : undefined
+  const selectedMaintainTaskStage = getActiveStage(
+    state.stages,
+    selectedMaintainTask?.id,
+    selectedMaintainTask?.activeStageId,
+  )
+  const selectedMaintainTaskItems = selectedMaintainTask
+    ? getExecutionItemsForStage(
+        state.executionItems,
+        selectedMaintainTask.id,
+        selectedMaintainTaskStage?.id,
+      )
+    : []
+  const selectedMaintainTaskNowItem = selectedMaintainTask
+    ? getNowItem(state.executionItems, selectedMaintainTask.id, selectedMaintainTaskStage?.id)
+    : undefined
 
   function navigate(nextPage: Page) {
     setPage(nextPage)
@@ -164,12 +208,53 @@ export function useExecutorApp() {
     }
 
     setEditingLogId(null)
+    setProgressEntryTarget(
+      currentTask
+        ? {
+            taskId: currentTask.id,
+            stageId: currentStage?.id,
+            executionItemId: nowItem?.id,
+            allowCompleteImmediateAction: true,
+          }
+        : null,
+    )
+    setProgressDraft(nextDraft)
+    setIsProgressDialogOpen(true)
+  }
+
+  function openExecutionItemProgressEntry(itemId: string) {
+    const targetItem = state.executionItems.find((item) => item.id === itemId)
+    if (!targetItem) {
+      return
+    }
+
+    const nextDraft = createProgressDraft(targetItem)
+    setSelectedMaintainTaskId(null)
+    setEditingLogId(null)
+    setProgressEntryTarget({
+      taskId: targetItem.taskId,
+      stageId: targetItem.stageId,
+      executionItemId: targetItem.id,
+      allowCompleteImmediateAction: false,
+    })
     setProgressDraft(nextDraft)
     setIsProgressDialogOpen(true)
   }
 
   function openEditProgressEntry(log: ProgressLog) {
+    const targetTask = state.tasks.find((task) => task.id === log.taskId)
+    setSelectedMaintainTaskId(null)
     setEditingLogId(log.id)
+    setProgressEntryTarget(
+      targetTask
+        ? {
+            taskId: targetTask.id,
+            stageId: log.stageId,
+            executionItemId: log.executionItemId,
+            allowCompleteImmediateAction: false,
+          }
+        : null,
+    )
     setProgressDraft({
       note: log.note,
       date: log.date,
@@ -182,6 +267,7 @@ export function useExecutorApp() {
 
   function cancelProgressEntry() {
     setEditingLogId(null)
+    setProgressEntryTarget(null)
     setProgressDraft(createProgressDraft())
     setIsProgressDialogOpen(false)
   }
@@ -193,7 +279,8 @@ export function useExecutorApp() {
   function handleSubmitProgress(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (!currentTask) {
+    const targetTaskId = progressEntryTarget?.taskId ?? currentTask?.id
+    if (!targetTaskId) {
       return
     }
 
@@ -209,9 +296,20 @@ export function useExecutorApp() {
     const timestamp = new Date().toISOString()
 
     setState((currentState) => {
-      const activeTask = getCurrentTask(currentState.tasks, currentState.currentTaskId)
-      const activeStage = getActiveStage(currentState.stages, activeTask?.id, activeTask?.activeStageId)
-      const activeNowItem = getNowItem(currentState.executionItems, activeTask?.id, activeStage?.id)
+      const activeTask = currentState.tasks.find((task) => task.id === targetTaskId)
+      const activeStage = progressEntryTarget?.stageId
+        ? currentState.stages.find(
+            (stage) => stage.id === progressEntryTarget.stageId && stage.taskId === targetTaskId,
+          )
+        : getActiveStage(currentState.stages, activeTask?.id, activeTask?.activeStageId)
+      const activeExecutionItem = progressEntryTarget?.executionItemId
+        ? currentState.executionItems.find(
+            (item) =>
+              item.id === progressEntryTarget.executionItemId &&
+              item.taskId === targetTaskId &&
+              item.stageId === activeStage?.id,
+          )
+        : getNowItem(currentState.executionItems, activeTask?.id, activeStage?.id)
 
       let nextExecutionItems = currentState.executionItems
       const nextProgressLogs = editingLogId
@@ -230,11 +328,11 @@ export function useExecutorApp() {
         : [
             {
               id: createId('log'),
-              taskId: activeTask?.id ?? currentTask.id,
+              taskId: activeTask?.id ?? targetTaskId,
               stageId: activeStage?.id,
               executionItemId: progressDraft.completeImmediateAction
                 ? undefined
-                : activeNowItem?.id,
+                : activeExecutionItem?.id,
               date: trimmedDate,
               note: trimmedNote,
               contextType: progressDraft.contextType,
@@ -249,10 +347,11 @@ export function useExecutorApp() {
         !editingLogId &&
         progressDraft.completeImmediateAction &&
         activeStage &&
-        activeNowItem
+        activeExecutionItem &&
+        progressEntryTarget?.allowCompleteImmediateAction
       ) {
         nextExecutionItems = normalizeStageExecutionItems(
-          currentState.executionItems.filter((item) => item.id !== activeNowItem.id),
+          currentState.executionItems.filter((item) => item.id !== activeExecutionItem.id),
           activeStage.id,
         )
       }
@@ -265,6 +364,7 @@ export function useExecutorApp() {
     })
 
     setEditingLogId(null)
+    setProgressEntryTarget(null)
     setProgressDraft(createProgressDraft())
     setIsProgressDialogOpen(false)
   }
@@ -281,21 +381,26 @@ export function useExecutorApp() {
 
     if (editingLogId === logId) {
       setEditingLogId(null)
+      setProgressEntryTarget(null)
       setProgressDraft(createProgressDraft())
       setIsProgressDialogOpen(false)
     }
   }
 
-  function updateCurrentTask(patch: Partial<Task>) {
-    if (!currentTask) {
-      return
-    }
+  function openMaintainTaskDetail(taskId: string) {
+    setSelectedMaintainTaskId(taskId)
+  }
 
+  function closeMaintainTaskDetail() {
+    setSelectedMaintainTaskId(null)
+  }
+
+  function updateTask(taskId: string, patch: Partial<Task>) {
     const timestamp = new Date().toISOString()
     setState((currentState) => ({
       ...currentState,
       tasks: currentState.tasks.map((task) =>
-        task.id === currentTask.id ? { ...task, ...patch, updatedAt: timestamp } : task,
+        task.id === taskId ? { ...task, ...patch, updatedAt: timestamp } : task,
       ),
     }))
   }
@@ -350,10 +455,10 @@ export function useExecutorApp() {
     })
   }
 
-  function createFocusTask() {
-    const trimmedName = newFocusTaskName.trim()
+  function createTask(name: string) {
+    const trimmedName = name.trim()
     if (!trimmedName) {
-      return
+      return undefined
     }
 
     const timestamp = new Date().toISOString()
@@ -373,47 +478,26 @@ export function useExecutorApp() {
       tasks: [...currentState.tasks, newTask],
       stages: [...currentState.stages, firstStage],
     }))
-    setNewFocusTaskName('')
+
+    return newTaskId
   }
 
-  function createMaintainTask() {
-    const trimmedName = newMaintainTaskName.trim()
-    if (!trimmedName) {
+  function deleteTask(taskId: string) {
+    const task = state.tasks.find((item) => item.id === taskId)
+    if (!task) {
       return
     }
 
-    const timestamp = new Date().toISOString()
-    const newTask: Task = {
-      id: createId('task'),
-      name: trimmedName,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    }
-
-    setState((currentState) => ({
-      ...currentState,
-      tasks: [...currentState.tasks, newTask],
-    }))
-    setNewMaintainTaskName('')
-  }
-
-  function updateMaintainTask(taskId: string, name: string) {
-    const timestamp = new Date().toISOString()
-    setState((currentState) => ({
-      ...currentState,
-      tasks: currentState.tasks.map((task) =>
-        task.id === taskId ? { ...task, name, updatedAt: timestamp } : task,
-      ),
-    }))
-  }
-
-  function deleteMaintainTask(taskId: string) {
-    if (!window.confirm('确认删除这个继续维持任务吗？')) {
+    if (!window.confirm(`确认删除「${task.name}」吗？该任务的阶段、事项和相关记录会一并移除。`)) {
       return
     }
 
     setState((currentState) => ({
       ...currentState,
+      currentTaskId:
+        currentState.currentTaskId === taskId
+          ? currentState.tasks.filter((item) => item.id !== taskId)[0]?.id
+          : currentState.currentTaskId,
       tasks: currentState.tasks.filter((task) => task.id !== taskId),
       stages: currentState.stages.filter((stage) => stage.taskId !== taskId),
       executionItems: currentState.executionItems.filter((item) => item.taskId !== taskId),
@@ -451,52 +535,53 @@ export function useExecutorApp() {
     })
   }
 
-  function createStage() {
-    if (!currentTask) {
-      return
-    }
-
-    const trimmedTitle = newStageTitle.trim()
+  function createStage(taskId: string, title: string) {
+    const trimmedTitle = title.trim()
     if (!trimmedTitle) {
       return
     }
 
     const timestamp = new Date().toISOString()
-    const newStage: Stage = {
-      id: createId('stage'),
-      taskId: currentTask.id,
-      title: trimmedTitle,
-      kind: settings.hierarchyMode === 'two_level' ? 'system' : 'user',
-      active: currentTaskStages.length === 0,
-      order: currentTaskStages.length + 1,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    }
-
     setState((currentState) => {
+      const task = currentState.tasks.find((item) => item.id === taskId)
+      if (!task) {
+        return currentState
+      }
+
+      const taskStages = getStagesForTask(currentState.stages, taskId)
+      const newStage: Stage = {
+        id: createId('stage'),
+        taskId,
+        title: trimmedTitle,
+        kind: currentState.settings.hierarchyMode === 'two_level' ? 'system' : 'user',
+        active: taskStages.length === 0,
+        order: taskStages.length + 1,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+
       const nextStages = normalizeTaskStages(
         [...currentState.stages, newStage],
-        currentTask.id,
-        currentTask.activeStageId ?? newStage.id,
+        taskId,
+        task.activeStageId ?? newStage.id,
       )
 
       return {
         ...currentState,
         stages: nextStages,
         tasks: currentState.tasks.map((task) =>
-          task.id === currentTask.id
+          task.id === taskId
             ? {
                 ...task,
                 activeStageId:
                   task.activeStageId ??
-                  nextStages.find((stage) => stage.taskId === currentTask.id && stage.active)?.id,
+                  nextStages.find((stage) => stage.taskId === taskId && stage.active)?.id,
                 updatedAt: timestamp,
               }
             : task,
         ),
       }
     })
-    setNewStageTitle('')
   }
 
   function updateStage(stageId: string, title: string) {
@@ -514,36 +599,29 @@ export function useExecutorApp() {
     }))
   }
 
-  function activateStage(stageId: string) {
-    if (!currentTask) {
-      return
-    }
-
+  function activateStage(taskId: string, stageId: string) {
     const timestamp = new Date().toISOString()
     setState((currentState) => ({
       ...currentState,
-      stages: normalizeTaskStages(currentState.stages, currentTask.id, stageId),
+      stages: normalizeTaskStages(currentState.stages, taskId, stageId),
       tasks: currentState.tasks.map((task) =>
-        task.id === currentTask.id ? { ...task, activeStageId: stageId, updatedAt: timestamp } : task,
+        task.id === taskId ? { ...task, activeStageId: stageId, updatedAt: timestamp } : task,
       ),
     }))
   }
 
-  function deleteStage(stageId: string) {
-    if (!currentTask || currentTaskStages.length <= 1) {
-      return
-    }
-
-    if (!window.confirm('确认删除这个阶段目标吗？其中的执行事项会一并移除。')) {
-      return
-    }
-
+  function deleteStage(taskId: string, stageId: string) {
     const timestamp = new Date().toISOString()
     setState((currentState) => {
+      const taskStages = getStagesForTask(currentState.stages, taskId)
+      if (taskStages.length <= 1) {
+        return currentState
+      }
+
       const remainingStages = currentState.stages.filter((stage) => stage.id !== stageId)
-      const nextStages = normalizeTaskStages(remainingStages, currentTask.id)
+      const nextStages = normalizeTaskStages(remainingStages, taskId)
       const nextActiveStage = nextStages.find(
-        (stage) => stage.taskId === currentTask.id && stage.active,
+        (stage) => stage.taskId === taskId && stage.active,
       )
       const removedItemIds = currentState.executionItems
         .filter((item) => item.stageId === stageId)
@@ -567,7 +645,7 @@ export function useExecutorApp() {
         executionItems: nextExecutionItems,
         progressLogs: nextProgressLogs,
         tasks: currentState.tasks.map((task) =>
-          task.id === currentTask.id
+          task.id === taskId
             ? { ...task, activeStageId: nextActiveStage?.id, updatedAt: timestamp }
             : task,
         ),
@@ -575,42 +653,48 @@ export function useExecutorApp() {
     })
   }
 
-  function addExecutionItem() {
-    if (!currentTask || !currentStage) {
-      return
-    }
+  function reorderStage(taskId: string, stageId: string, targetStageId: string) {
+    setState((currentState) => ({
+      ...currentState,
+      stages: reorderTaskStage(currentState.stages, taskId, stageId, targetStageId),
+    }))
+  }
 
-    const trimmedTitle = newExecutionItemTitle.trim()
+  function addExecutionItem(taskId: string, stageId: string, title: string) {
+    const trimmedTitle = title.trim()
     if (!trimmedTitle) {
       return
     }
 
     const timestamp = new Date().toISOString()
-    const newItem: ExecutionItem = {
-      id: createId('item'),
-      taskId: currentTask.id,
-      stageId: currentStage.id,
-      title: trimmedTitle,
-      isNow: currentStageItems.length === 0,
-      order: currentStageItems.length + 1,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    }
+    setState((currentState) => {
+      const stageItems = getExecutionItemsForStage(currentState.executionItems, taskId, stageId)
+      const activeNowItem = getNowItem(currentState.executionItems, taskId, stageId)
+      const newItem: ExecutionItem = {
+        id: createId('item'),
+        taskId,
+        stageId,
+        title: trimmedTitle,
+        isNow: stageItems.length === 0,
+        order: stageItems.length + 1,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
 
-    setState((currentState) => ({
-      ...currentState,
-      executionItems: normalizeStageExecutionItems(
-        [...currentState.executionItems, newItem],
-        currentStage.id,
-        nowItem?.id ?? newItem.id,
-      ),
-    }))
-    setNewExecutionItemTitle('')
+      return {
+        ...currentState,
+        executionItems: normalizeStageExecutionItems(
+          [...currentState.executionItems, newItem],
+          stageId,
+          activeNowItem?.id ?? newItem.id,
+        ),
+      }
+    })
   }
 
   function updateExecutionItem(
     itemId: string,
-    patch: Partial<Pick<ExecutionItem, 'title' | 'plannedAt'>>,
+    patch: Partial<Pick<ExecutionItem, 'title' | 'remark'>>,
   ) {
     const timestamp = new Date().toISOString()
     setState((currentState) => ({
@@ -621,7 +705,7 @@ export function useExecutorApp() {
               ...item,
               ...patch,
               title: patch.title?.trim() || item.title,
-              plannedAt: patch.plannedAt?.trim() || undefined,
+              remark: patch.remark?.trim() || undefined,
               updatedAt: timestamp,
             }
           : item,
@@ -629,50 +713,43 @@ export function useExecutorApp() {
     }))
   }
 
-  function deleteExecutionItem(itemId: string) {
-    if (!currentStage) {
-      return
-    }
-
+  function deleteExecutionItem(stageId: string, itemId: string) {
     if (!window.confirm('确认删除这个执行事项吗？')) {
       return
     }
 
-    const preferredNowItemId =
-      currentStageItems.find((item) => item.isNow)?.id ?? currentStageItems[0]?.id
+    setState((currentState) => {
+      const item = currentState.executionItems.find((entry) => entry.id === itemId)
+      const stageItems = item
+        ? getExecutionItemsForStage(currentState.executionItems, item.taskId, stageId)
+        : []
+      const preferredNowItemId = stageItems.find((entry) => entry.isNow)?.id ?? stageItems[0]?.id
 
+      return {
+        ...currentState,
+        executionItems: normalizeStageExecutionItems(
+          currentState.executionItems.filter((entry) => entry.id !== itemId),
+          stageId,
+          preferredNowItemId === itemId ? undefined : preferredNowItemId,
+        ),
+        progressLogs: clearExecutionItemReference(currentState.progressLogs, itemId),
+      }
+    })
+  }
+
+  function setNowExecutionItem(stageId: string, itemId: string) {
     setState((currentState) => ({
       ...currentState,
-      executionItems: normalizeStageExecutionItems(
-        currentState.executionItems.filter((item) => item.id !== itemId),
-        currentStage.id,
-        preferredNowItemId === itemId ? undefined : preferredNowItemId,
-      ),
-      progressLogs: clearExecutionItemReference(currentState.progressLogs, itemId),
+      executionItems: normalizeStageExecutionItems(currentState.executionItems, stageId, itemId),
     }))
   }
 
-  function setNowExecutionItem(itemId: string) {
-    if (!currentStage) {
-      return
-    }
-
-    setState((currentState) => ({
-      ...currentState,
-      executionItems: normalizeStageExecutionItems(currentState.executionItems, currentStage.id, itemId),
-    }))
-  }
-
-  function reorderExecutionItem(itemId: string, targetItemId: string) {
-    if (!currentStage) {
-      return
-    }
-
+  function reorderExecutionItem(stageId: string, itemId: string, targetItemId: string) {
     setState((currentState) => ({
       ...currentState,
       executionItems: reorderStageExecutionItem(
         currentState.executionItems,
-        currentStage.id,
+        stageId,
         itemId,
         targetItemId,
       ),
@@ -760,6 +837,8 @@ export function useExecutorApp() {
   function applyHydratedState(nextState: ExecutorState) {
     setState(nextState)
     setEditingLogId(null)
+    setProgressEntryTarget(null)
+    setSelectedMaintainTaskId(null)
 
     const nextTask = getCurrentTask(nextState.tasks, nextState.currentTaskId)
     const nextStage = getActiveStage(nextState.stages, nextTask?.id, nextTask?.activeStageId)
@@ -841,40 +920,42 @@ export function useExecutorApp() {
     followUpItems,
     maintainTasks,
     maintainTaskTouchStates,
+    selectedMaintainTask,
+    selectedMaintainTaskStage,
+    selectedMaintainTaskItems,
+    selectedMaintainTaskNowItem,
+    progressEntryTarget,
     currentTaskProgressCount,
     historyStats,
     weeklyStats,
     currentTaskProgressLogs,
     tasks,
+    stages: state.stages,
+    executionItems: state.executionItems,
+    progressLogs: state.progressLogs,
     isThreeLevel,
     isProgressDialogOpen,
     isEditingProgress,
     progressDraft,
-    newFocusTaskName,
-    newMaintainTaskName,
-    newStageTitle,
-    newExecutionItemTitle,
-    setNewFocusTaskName,
-    setNewMaintainTaskName,
-    setNewStageTitle,
-    setNewExecutionItemTitle,
     openNewProgressEntry,
+    openExecutionItemProgressEntry,
     openEditProgressEntry,
     cancelProgressEntry,
+    openMaintainTaskDetail,
+    closeMaintainTaskDetail,
     updateProgressDraft,
     handleSubmitProgress,
     handleDeleteProgress,
-    updateCurrentTask,
+    updateTask,
     activateTask,
-    createFocusTask,
-    createMaintainTask,
-    updateMaintainTask,
-    deleteMaintainTask,
+    createTask,
+    deleteTask,
     toggleMaintainTaskTouch,
     createStage,
     updateStage,
     activateStage,
     deleteStage,
+    reorderStage,
     addExecutionItem,
     updateExecutionItem,
     deleteExecutionItem,

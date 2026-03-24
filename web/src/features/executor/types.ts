@@ -41,7 +41,7 @@ export interface ExecutionItem {
   taskId: string
   stageId: string
   title: string
-  plannedAt?: string
+  remark?: string
   isNow: boolean
   order: number
   createdAt: string

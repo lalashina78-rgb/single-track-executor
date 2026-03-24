@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react'
+import { type ButtonHTMLAttributes, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import {
   closestCenter,
   DndContext,
@@ -21,23 +21,38 @@ import {
   CheckCircle2,
   Circle,
   Download,
-  Flag,
   GripVertical,
   Layers3,
+  PackageOpen,
+  PencilLine,
   Plus,
   RotateCcw,
-  Target,
   Trash2,
   Upload,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { LABEL_PRESETS } from '@/features/executor/store'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import {
+  getActiveStage,
+  getExecutionItemsForStage,
+  getNowItem,
+  getProgressLogsForTask,
+  getStagesForTask,
+  LABEL_PRESETS,
+} from '@/features/executor/store'
 import type {
   ExecutionItem,
   HierarchyMode,
   LabelPresetId,
+  ProgressLog,
   Stage,
   Task,
   WorkspaceSettings,
@@ -51,37 +66,26 @@ interface SettingsPageProps {
   isThreeLevel: boolean
   currentTask?: Task
   tasks: Task[]
-  maintainTasks: Task[]
-  currentTaskStages: Stage[]
-  currentStage?: Stage
-  currentStageItems: ExecutionItem[]
-  nowItem?: ExecutionItem
-  newFocusTaskName: string
-  newMaintainTaskName: string
-  newStageTitle: string
-  newExecutionItemTitle: string
-  onUpdateCurrentTask: (patch: Partial<Task>) => void
+  stages: Stage[]
+  executionItems: ExecutionItem[]
+  progressLogs: ProgressLog[]
+  onUpdateTask: (taskId: string, patch: Partial<Task>) => void
   onActivateTask: (taskId: string) => void
-  onCreateFocusTask: () => void
-  onSetNewFocusTaskName: (name: string) => void
-  onCreateMaintainTask: () => void
-  onSetNewMaintainTaskName: (name: string) => void
-  onUpdateMaintainTask: (taskId: string, name: string) => void
-  onDeleteMaintainTask: (taskId: string) => void
-  onCreateStage: () => void
-  onSetNewStageTitle: (title: string) => void
+  onCreateTask: (name: string) => string | undefined
+  onDeleteTask: (taskId: string) => void
+  onCreateStage: (taskId: string, title: string) => void
   onUpdateStage: (stageId: string, title: string) => void
-  onActivateStage: (stageId: string) => void
-  onDeleteStage: (stageId: string) => void
-  onAddExecutionItem: () => void
-  onSetNewExecutionItemTitle: (title: string) => void
+  onActivateStage: (taskId: string, stageId: string) => void
+  onDeleteStage: (taskId: string, stageId: string) => void
+  onReorderStage: (taskId: string, stageId: string, targetStageId: string) => void
+  onAddExecutionItem: (taskId: string, stageId: string, title: string) => void
   onUpdateExecutionItem: (
     itemId: string,
-    patch: Partial<Pick<ExecutionItem, 'title' | 'plannedAt'>>,
+    patch: Partial<Pick<ExecutionItem, 'title' | 'remark'>>,
   ) => void
-  onDeleteExecutionItem: (itemId: string) => void
-  onSetNowExecutionItem: (itemId: string) => void
-  onReorderExecutionItem: (itemId: string, targetItemId: string) => void
+  onDeleteExecutionItem: (stageId: string, itemId: string) => void
+  onSetNowExecutionItem: (stageId: string, itemId: string) => void
+  onReorderExecutionItem: (stageId: string, itemId: string, targetItemId: string) => void
   onSetHierarchyMode: (mode: HierarchyMode) => void
   onApplyLabelPreset: (labelPresetId: Exclude<LabelPresetId, 'custom'>) => void
   onUpdateLabel: (field: 'taskLabel' | 'stageLabel' | 'itemLabel', value: string) => void
@@ -91,35 +95,71 @@ interface SettingsPageProps {
   onResetSeedData: () => void
 }
 
+interface TaskSummary {
+  stageCount: number
+  itemCount: number
+  progressCount: number
+  activeStage?: Stage
+  nowItem?: ExecutionItem
+}
+
+function handleEditInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+    return
+  }
+
+  event.preventDefault()
+  event.currentTarget.blur()
+}
+
+function summarizeTask(
+  task: Task | undefined,
+  stages: Stage[],
+  executionItems: ExecutionItem[],
+  progressLogs: ProgressLog[],
+) {
+  if (!task) {
+    return {
+      stageCount: 0,
+      itemCount: 0,
+      progressCount: 0,
+      activeStage: undefined,
+      nowItem: undefined,
+    } satisfies TaskSummary
+  }
+
+  const taskStages = getStagesForTask(stages, task.id)
+  const activeStage = getActiveStage(stages, task.id, task.activeStageId)
+  const itemCount = executionItems.filter((item) => item.taskId === task.id).length
+  const nowItem = getNowItem(executionItems, task.id, activeStage?.id)
+
+  return {
+    stageCount: taskStages.length,
+    itemCount,
+    progressCount: getProgressLogsForTask(progressLogs, task.id).length,
+    activeStage,
+    nowItem,
+  } satisfies TaskSummary
+}
+
 export function SettingsPage({
   settings,
   isThreeLevel,
   currentTask,
   tasks,
-  maintainTasks,
-  currentTaskStages,
-  currentStage,
-  currentStageItems,
-  nowItem,
-  newFocusTaskName,
-  newMaintainTaskName,
-  newStageTitle,
-  newExecutionItemTitle,
-  onUpdateCurrentTask,
+  stages,
+  executionItems,
+  progressLogs,
+  onUpdateTask,
   onActivateTask,
-  onCreateFocusTask,
-  onSetNewFocusTaskName,
-  onCreateMaintainTask,
-  onSetNewMaintainTaskName,
-  onUpdateMaintainTask,
-  onDeleteMaintainTask,
+  onCreateTask,
+  onDeleteTask,
   onCreateStage,
-  onSetNewStageTitle,
   onUpdateStage,
   onActivateStage,
   onDeleteStage,
+  onReorderStage,
   onAddExecutionItem,
-  onSetNewExecutionItemTitle,
   onUpdateExecutionItem,
   onDeleteExecutionItem,
   onSetNowExecutionItem,
@@ -133,23 +173,128 @@ export function SettingsPage({
   onResetSeedData,
 }: SettingsPageProps) {
   const importInputRef = useRef<HTMLInputElement | null>(null)
-  const followUpItems = currentStageItems.filter((item) => item.id !== nowItem?.id)
+  const [isEditorOpen, setIsEditorOpen] = useState(false)
+  const [editorTaskId, setEditorTaskId] = useState<string | undefined>(currentTask?.id)
+  const [selectedStageId, setSelectedStageId] = useState<string | undefined>(currentTask?.activeStageId)
+  const [newTaskName, setNewTaskName] = useState('')
+  const [newStageTitle, setNewStageTitle] = useState('')
+  const [newExecutionItemTitle, setNewExecutionItemTitle] = useState('')
+
+  const editorTask = tasks.find((task) => task.id === editorTaskId)
+  const editorTaskStages = getStagesForTask(stages, editorTask?.id)
+  const fallbackSelectedStageId =
+    editorTaskStages.find((stage) => stage.id === editorTask?.activeStageId)?.id ??
+    editorTaskStages[0]?.id
+
+  useEffect(() => {
+    if (!editorTaskId || !tasks.some((task) => task.id === editorTaskId)) {
+      if (isEditorOpen) {
+        setIsEditorOpen(false)
+      }
+      setEditorTaskId(undefined)
+      setSelectedStageId(undefined)
+    }
+  }, [editorTaskId, isEditorOpen, tasks])
+
+  useEffect(() => {
+    if (!editorTask) {
+      setSelectedStageId(undefined)
+      return
+    }
+
+    if (selectedStageId && editorTaskStages.some((stage) => stage.id === selectedStageId)) {
+      return
+    }
+
+    setSelectedStageId(fallbackSelectedStageId)
+  }, [editorTask, editorTaskStages, fallbackSelectedStageId, selectedStageId])
+
+  const selectedStage =
+    editorTaskStages.find((stage) => stage.id === selectedStageId) ?? editorTaskStages[0]
+  const selectedStageItems = getExecutionItemsForStage(
+    executionItems,
+    editorTask?.id,
+    selectedStage?.id,
+  )
+  const selectedNowItem = getNowItem(executionItems, editorTask?.id, selectedStage?.id)
+  const followUpItems = selectedNowItem
+    ? selectedStageItems.filter((item) => item.id !== selectedNowItem.id)
+    : selectedStageItems
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   )
 
+  function openTaskEditor(taskId: string) {
+    setEditorTaskId(taskId)
+    setIsEditorOpen(true)
+  }
+
+  function handleCreateTask() {
+    const nextTaskId = onCreateTask(newTaskName)
+    if (!nextTaskId) {
+      return
+    }
+
+    setNewTaskName('')
+    setEditorTaskId(nextTaskId)
+    setSelectedStageId(undefined)
+    setIsEditorOpen(true)
+  }
+
+  function handleCreateStage() {
+    if (!editorTask) {
+      return
+    }
+
+    onCreateStage(editorTask.id, newStageTitle)
+    setNewStageTitle('')
+  }
+
+  function handleCreateExecutionItem() {
+    if (!editorTask || !selectedStage) {
+      return
+    }
+
+    onAddExecutionItem(editorTask.id, selectedStage.id, newExecutionItemTitle)
+    setNewExecutionItemTitle('')
+  }
+
+  function handleDeleteStage(taskId: string, stageId: string) {
+    if (!window.confirm('确认删除这个阶段目标吗？其中的执行事项会一并移除。')) {
+      return
+    }
+
+    onDeleteStage(taskId, stageId)
+  }
+
+  function handleCreateInputKeyDown(
+    event: KeyboardEvent<HTMLInputElement>,
+    action: () => void,
+    disabled = false,
+  ) {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || disabled) {
+      return
+    }
+
+    event.preventDefault()
+    action()
+  }
+
   function handleExecutionItemDragEnd(event: DragEndEvent) {
     const { active, over } = event
-    if (!over || active.id === over.id) {
+    if (!selectedStage || !over || active.id === over.id) {
       return
     }
 
     const sourceId = String(active.id)
     const targetId = String(over.id)
-
     const sourceIndex = followUpItems.findIndex((item) => item.id === sourceId)
     const targetIndex = followUpItems.findIndex((item) => item.id === targetId)
     if (sourceIndex === -1 || targetIndex === -1) {
@@ -167,230 +312,72 @@ export function SettingsPage({
       return
     }
 
-    onReorderExecutionItem(movingItemId, anchorItemId)
+    onReorderExecutionItem(selectedStage.id, movingItemId, anchorItemId)
+  }
+
+  function handleStageDragEnd(event: DragEndEvent) {
+    if (!editorTask) {
+      return
+    }
+
+    const { active, over } = event
+    if (!over || active.id === over.id) {
+      return
+    }
+
+    onReorderStage(editorTask.id, String(active.id), String(over.id))
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.36fr)_minmax(320px,0.94fr)]">
+    <>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,0.7fr)]">
         <div className="space-y-6">
           <Card className="rounded-[30px] border-white/70 bg-white/84 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
-            <CardHeader className="space-y-2 pb-5">
-              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/10 bg-[#f6f1e8] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-primary/72">
-                <Target className="h-4 w-4" />
-                主线链条
+            <CardHeader className="space-y-2 pb-4">
+              <div className="flex items-center gap-2 text-primary/75">
+                <PackageOpen className="h-4 w-4" />
+                <CardTitle className="text-[22px] text-primary">任务管理</CardTitle>
               </div>
-              <CardTitle className="font-display text-3xl text-primary">
-                只围绕当前主线补设置
-              </CardTitle>
-              <p className="max-w-3xl text-sm leading-7 text-muted-foreground">
-                左侧这块只处理真正影响首页执行入口的内容。顺着 01、02、03 往下补，页面会始终围绕唯一当前链条工作。
-              </p>
             </CardHeader>
-
-            <CardContent className="space-y-5">
-              <SectionBlock
-                description={`先确认唯一的当前${settings.taskLabel}。其他备选仍然保留，但不占首页的执行中心。`}
-                index="01"
-                title={`当前${settings.taskLabel}`}
-              >
-                <Field>
-                  <FieldLabel>{`当前${settings.taskLabel}名称`}</FieldLabel>
-                  <input
-                    className={inputClassName}
-                    disabled={!currentTask}
-                    onChange={(event) => onUpdateCurrentTask({ name: event.target.value })}
-                    placeholder={
-                      currentTask
-                        ? `例如：Vibe Coding`
-                        : `请先在下方新建一个${settings.taskLabel}`
-                    }
-                    value={currentTask?.name ?? ''}
-                  />
-                </Field>
-
-                <div className="space-y-3">
-                  <FieldLabel>{`已有${settings.taskLabel}`}</FieldLabel>
-                  {tasks.length > 0 ? (
-                    <div className="space-y-3">
-                      {tasks.map((task) => (
-                        <div
-                          className="flex flex-col gap-3 rounded-[22px] border border-border/70 bg-[#fdfcf8] px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
-                          key={task.id}
-                        >
-                          <div className="space-y-1">
-                            <p className="text-sm font-medium text-primary">{task.name}</p>
-                            <p className="text-xs leading-6 text-muted-foreground">
-                              {task.id === currentTask?.id
-                                ? `它当前承担唯一的增长责任。`
-                                : `保留为备选主线，需要时再切回来。`}
-                            </p>
-                          </div>
-                          {task.id === currentTask?.id ? (
-                            <Badge variant="success">{`当前${settings.taskLabel}`}</Badge>
-                          ) : (
-                            <Button
-                              className="rounded-full"
-                              onClick={() => onActivateTask(task.id)}
-                              size="sm"
-                              type="button"
-                              variant="outline"
-                            >
-                              切换到这里
-                            </Button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyHint description={`还没有任何${settings.taskLabel}。先建一个当前主线，其他配置才有落点。`} />
-                  )}
+            <CardContent className="space-y-4">
+              {tasks.length > 0 ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {tasks.map((task) => (
+                    <TaskOverviewCard
+                      currentTaskId={currentTask?.id}
+                      executionItems={executionItems}
+                      isThreeLevel={isThreeLevel}
+                      onActivateTask={onActivateTask}
+                      onDeleteTask={onDeleteTask}
+                      onOpenEditor={openTaskEditor}
+                      onUpdateTask={onUpdateTask}
+                      progressLogs={progressLogs}
+                      settings={settings}
+                      stages={stages}
+                      task={task}
+                      key={task.id}
+                    />
+                  ))}
                 </div>
-
-                <InlineCreateRow
-                  actionLabel="新建"
-                  onAction={onCreateFocusTask}
-                  onChange={onSetNewFocusTaskName}
-                  placeholder={`新增一个新的${settings.taskLabel}`}
-                  value={newFocusTaskName}
-                />
-              </SectionBlock>
-
-              {isThreeLevel && (
-                <SectionBlock
-                  description={`同一时间只保留一个当前${settings.stageLabel}。这一步把当前主线再往下收窄成一个明确阶段。`}
-                  index="02"
-                  title={`${settings.stageLabel}管理`}
-                >
-                  {currentTask ? (
-                    <div className="space-y-3">
-                      {currentTaskStages.map((stage) => (
-                        <div
-                          className="rounded-[22px] border border-border/70 bg-[#fdfcf8] p-4"
-                          key={stage.id}
-                        >
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                            <input
-                              className={inputClassName}
-                              onChange={(event) => onUpdateStage(stage.id, event.target.value)}
-                              value={stage.title}
-                            />
-                            <div className="flex flex-wrap gap-2 sm:justify-end">
-                              {stage.active ? (
-                                <Badge variant="success">{`当前${settings.stageLabel}`}</Badge>
-                              ) : (
-                                <Button
-                                  className="rounded-full"
-                                  onClick={() => onActivateStage(stage.id)}
-                                  size="sm"
-                                  type="button"
-                                  variant="outline"
-                                >
-                                  设为当前
-                                </Button>
-                              )}
-                              <Button
-                                className="rounded-full"
-                                disabled={currentTaskStages.length <= 1}
-                                onClick={() => onDeleteStage(stage.id)}
-                                size="sm"
-                                type="button"
-                                variant="ghost"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                删除
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-
-                      <InlineCreateRow
-                        actionLabel="添加"
-                        onAction={onCreateStage}
-                        onChange={onSetNewStageTitle}
-                        placeholder={`新增一个${settings.stageLabel}`}
-                        value={newStageTitle}
-                      />
-                    </div>
-                  ) : (
-                    <EmptyHint description={`先创建当前${settings.taskLabel}，这里才能继续管理${settings.stageLabel}。`} />
-                  )}
-                </SectionBlock>
+              ) : (
+                <EmptyHint description={`还没有任何${settings.taskLabel}。先在下方建一个，系统会直接把它推成当前任务。`} />
               )}
 
-              <SectionBlock
-                description={`保持在 3-5 条最稳。第一条是“现在就做这件事情”，其余项只保留顺序，不让列表变成堆积区。`}
-                index={isThreeLevel ? '03' : '02'}
-                title={`${settings.itemLabel}管理`}
-              >
-                {currentTask && currentStage ? (
-                  <>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <ContextBadge
-                        label={isThreeLevel ? `当前${settings.stageLabel}` : '当前链条'}
-                        value={currentStage.title}
-                      />
-                      <ContextBadge
-                        label="当前“现在就做”"
-                        value={nowItem?.title || '还没指定'}
-                      />
-                    </div>
-
-                    {currentStageItems.length > 0 ? (
-                      <div className="space-y-3">
-                        {nowItem && (
-                          <ExecutionItemCard
-                            item={nowItem}
-                            onDeleteItem={onDeleteExecutionItem}
-                            onUpdateItem={onUpdateExecutionItem}
-                            positionLabel="01"
-                          />
-                        )}
-
-                        {followUpItems.length > 0 && (
-                          <DndContext
-                            collisionDetection={closestCenter}
-                            onDragEnd={handleExecutionItemDragEnd}
-                            sensors={sensors}
-                          >
-                            <SortableContext
-                              items={followUpItems.map((item) => item.id)}
-                              strategy={verticalListSortingStrategy}
-                            >
-                              <div className="space-y-3">
-                                {followUpItems.map((item, index) => (
-                                  <SortableExecutionItemCard
-                                    item={item}
-                                    key={item.id}
-                                    onDeleteItem={onDeleteExecutionItem}
-                                    onSetNowItem={onSetNowExecutionItem}
-                                    onUpdateItem={onUpdateExecutionItem}
-                                    positionLabel={`${index + 2}`.padStart(2, '0')}
-                                  />
-                                ))}
-                              </div>
-                            </SortableContext>
-                          </DndContext>
-                        )}
-                      </div>
-                    ) : (
-                      <EmptyHint description={`还没有${settings.itemLabel}。建议先写 3 条今晚就能直接开始的具体动作。`} />
-                    )}
-                  </>
-                ) : (
-                  <EmptyHint
-                    description={`先准备好当前${settings.taskLabel}${isThreeLevel ? `和当前${settings.stageLabel}` : ''}，这里才能继续管理${settings.itemLabel}。`}
+              <section className="rounded-[24px] border border-dashed border-primary/20 bg-[#fbf7ef] p-4 sm:p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <Input
+                    className={cn(inputClassName, 'bg-white')}
+                    onChange={(event) => setNewTaskName(event.target.value)}
+                    onKeyDown={(event) => handleCreateInputKeyDown(event, handleCreateTask)}
+                    placeholder={`新增一个${settings.taskLabel}，创建后立即进入结构编辑`}
+                    value={newTaskName}
                   />
-                )}
-
-                <InlineCreateRow
-                  actionLabel="添加"
-                  onAction={onAddExecutionItem}
-                  onChange={onSetNewExecutionItemTitle}
-                  placeholder={`新增一个${settings.itemLabel}`}
-                  value={newExecutionItemTitle}
-                />
-              </SectionBlock>
+                  <Button className="rounded-full px-5" onClick={handleCreateTask} type="button">
+                    <Plus className="h-4 w-4" />
+                    新建并编辑
+                  </Button>
+                </div>
+              </section>
             </CardContent>
           </Card>
         </div>
@@ -400,11 +387,8 @@ export function SettingsPage({
             <CardHeader className="space-y-2 pb-4">
               <div className="flex items-center gap-2 text-primary/75">
                 <Layers3 className="h-4 w-4" />
-                <CardTitle className="text-[22px] text-primary">结构模式与术语</CardTitle>
+                <CardTitle className="text-[22px] text-primary">全局配置</CardTitle>
               </div>
-              <p className="text-sm leading-7 text-muted-foreground">
-                这部分只影响全局结构和文案，不应该打断你补当前主线的节奏，所以集中放在侧栏。
-              </p>
             </CardHeader>
             <CardContent className="space-y-6">
               <Field>
@@ -412,13 +396,13 @@ export function SettingsPage({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <ModeCard
                     active={settings.hierarchyMode === 'two_level'}
-                    description="任务直接承接执行事项，信息更短。"
+                    description="用隐藏阶段承接事项，任务结构更短。"
                     onClick={() => onSetHierarchyMode('two_level')}
                     title="简洁模式"
                   />
                   <ModeCard
                     active={settings.hierarchyMode === 'three_level'}
-                    description="任务下再拆阶段，适合主线更长时。"
+                    description="保留阶段层，适合主线跨度更长的任务。"
                     onClick={() => onSetHierarchyMode('three_level')}
                     title="展开模式"
                   />
@@ -450,18 +434,20 @@ export function SettingsPage({
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel>顶层名称</FieldLabel>
-                  <input
+                  <Input
                     className={inputClassName}
                     onChange={(event) => onUpdateLabel('taskLabel', event.target.value)}
+                    onKeyDown={handleEditInputKeyDown}
                     value={settings.taskLabel}
                   />
                 </Field>
                 {isThreeLevel && (
                   <Field>
                     <FieldLabel>中层名称</FieldLabel>
-                    <input
+                    <Input
                       className={inputClassName}
                       onChange={(event) => onUpdateLabel('stageLabel', event.target.value)}
+                      onKeyDown={handleEditInputKeyDown}
                       value={settings.stageLabel}
                     />
                   </Field>
@@ -469,73 +455,15 @@ export function SettingsPage({
                 <div className={cn(isThreeLevel && 'sm:col-span-2')}>
                   <Field>
                     <FieldLabel>底层名称</FieldLabel>
-                    <input
+                    <Input
                       className={inputClassName}
                       onChange={(event) => onUpdateLabel('itemLabel', event.target.value)}
+                      onKeyDown={handleEditInputKeyDown}
                       value={settings.itemLabel}
                     />
                   </Field>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-[28px] border-white/70 bg-white/84 shadow-[0_18px_60px_rgba(74,64,52,0.08)]">
-            <CardHeader className="space-y-2 pb-4">
-              <div className="flex items-center gap-2 text-primary/75">
-                <Flag className="h-4 w-4" />
-                <CardTitle className="text-[22px] text-primary">继续维持任务</CardTitle>
-              </div>
-              <p className="text-sm leading-7 text-muted-foreground">
-                这些任务可以继续存在，但不和当前主线抢视觉中心，所以只保留轻量列表。
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {maintainTasks.length > 0 ? (
-                maintainTasks.map((task) => (
-                  <div
-                    className="flex flex-col gap-3 rounded-[20px] border border-border/70 bg-[#fdfcf8] p-3"
-                    key={task.id}
-                  >
-                    <input
-                      className={cn(inputClassName, 'bg-transparent')}
-                      onChange={(event) => onUpdateMaintainTask(task.id, event.target.value)}
-                      value={task.name}
-                    />
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Button
-                        className="rounded-full"
-                        onClick={() => onActivateTask(task.id)}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        设为当前主线
-                      </Button>
-                      <Button
-                        className="rounded-full"
-                        onClick={() => onDeleteMaintainTask(task.id)}
-                        size="sm"
-                        type="button"
-                        variant="ghost"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        删除
-                      </Button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <EmptyHint description="还没有继续维持任务。只有你明确需要继续保温的方向，才建议放进这里。" />
-              )}
-
-              <InlineCreateRow
-                actionLabel="添加"
-                onAction={onCreateMaintainTask}
-                onChange={onSetNewMaintainTaskName}
-                placeholder="新增一个需要继续维持的任务"
-                value={newMaintainTaskName}
-              />
             </CardContent>
           </Card>
 
@@ -546,14 +474,14 @@ export function SettingsPage({
                 <CardTitle className="text-[22px] text-[#8c5a46]">数据与恢复</CardTitle>
               </div>
               <p className="text-sm leading-7 text-[#8f6f62]">
-                把备份、导入和清空集中到一起，避免它们混进主线设置区造成误触。
+                导入、导出和重置都留在主页面，编辑结构时不会被这些全局动作打断。
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-[22px] border border-[#e3c8bb] bg-white/70 p-4">
                 <p className="text-sm font-medium text-[#8c5a46]">推荐动作</p>
                 <p className="mt-2 text-sm leading-7 text-[#7e6155]">
-                  改较大结构前先导出一份备份。导入用于恢复状态，重置 seed data 仅用于回到演示版本。
+                  改较大结构前先导出一份备份。导入用于恢复状态，重置 seed data 只用于回到演示版本。
                 </p>
               </div>
 
@@ -616,44 +544,300 @@ export function SettingsPage({
             </CardContent>
           </Card>
         </div>
-    </div>
+      </div>
+
+      <Dialog onOpenChange={setIsEditorOpen} open={isEditorOpen}>
+        <DialogContent className="h-[94vh] max-w-6xl overflow-hidden" showCloseButton>
+          <div className="grid h-full min-h-0 gap-0 xl:grid-cols-[300px_minmax(0,1fr)]">
+            <div className="flex min-h-0 flex-col border-b border-border/60 bg-[#f7f1e7] xl:border-b-0 xl:border-r">
+              <DialogHeader className="space-y-3 p-5 sm:p-6">
+                <DialogTitle className="font-display text-2xl text-primary">
+                  {editorTask?.name ?? '任务结构'}
+                </DialogTitle>
+              </DialogHeader>
+
+              <div className="min-h-0 space-y-4 overflow-y-auto px-5 pb-5 sm:px-6 sm:pb-6">
+                {editorTask ? (
+                  <div className="space-y-3">
+                    {editorTaskStages.length > 0 ? (
+                      <DndContext
+                        collisionDetection={closestCenter}
+                        onDragEnd={handleStageDragEnd}
+                        sensors={sensors}
+                      >
+                        <SortableContext
+                          items={editorTaskStages.map((stage) => stage.id)}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          <div className="space-y-3">
+                            {editorTaskStages.map((stage) => (
+                              <SortableStageCard
+                                isSelected={stage.id === selectedStage?.id}
+                                isThreeLevel={isThreeLevel}
+                                onActivateStage={() => onActivateStage(editorTask.id, stage.id)}
+                                onDeleteStage={() => handleDeleteStage(editorTask.id, stage.id)}
+                                onSelectStage={() => setSelectedStageId(stage.id)}
+                                onUpdateStage={(title) => onUpdateStage(stage.id, title)}
+                                settings={settings}
+                                stage={stage}
+                                totalStageCount={editorTaskStages.length}
+                                key={stage.id}
+                              />
+                            ))}
+                          </div>
+                        </SortableContext>
+                      </DndContext>
+                    ) : (
+                      <EmptyHint description={`这个${settings.taskLabel}还没建立${settings.stageLabel}，先在下方加一个。`} />
+                    )}
+
+                    <section className="rounded-[20px] border border-dashed border-primary/20 bg-white/70 p-4">
+                      <div className="flex flex-col gap-3">
+                        <Input
+                          className={cn(inputClassName, 'bg-white')}
+                          disabled={!isThreeLevel && editorTaskStages.length > 0}
+                          onChange={(event) => setNewStageTitle(event.target.value)}
+                          onKeyDown={(event) =>
+                            handleCreateInputKeyDown(
+                              event,
+                              handleCreateStage,
+                              !isThreeLevel && editorTaskStages.length > 0,
+                            )
+                          }
+                          placeholder={
+                            isThreeLevel
+                              ? `新增一个${settings.stageLabel}`
+                              : editorTaskStages.length > 0
+                                ? '简洁模式下只保留一个系统阶段'
+                                : '创建承接执行事项的系统阶段'
+                          }
+                          value={newStageTitle}
+                        />
+                        <Button
+                          className="rounded-full"
+                          disabled={!isThreeLevel && editorTaskStages.length > 0}
+                          onClick={handleCreateStage}
+                          type="button"
+                          variant="outline"
+                        >
+                          <Plus className="h-4 w-4" />
+                          {isThreeLevel ? `新增${settings.stageLabel}` : '建立承接层'}
+                        </Button>
+                      </div>
+                    </section>
+                  </div>
+                ) : (
+                  <EmptyHint description={`还没有选中任何${settings.taskLabel}。`} />
+                )}
+              </div>
+            </div>
+
+            <div className="flex min-h-0 flex-col bg-white">
+              <div className="border-b border-border/60 px-5 py-5 sm:px-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="space-y-1">
+                    <h3 className="text-2xl font-semibold text-primary">
+                      {selectedStage?.title ?? `先选一个${settings.stageLabel}`}
+                    </h3>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+                {editorTask && selectedStage ? (
+                  <div className="space-y-5">
+                    {selectedNowItem ? (
+                      <section className="space-y-3">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary/56">
+                          当前事项
+                        </p>
+                        <ExecutionItemCard
+                          item={selectedNowItem}
+                          onDeleteItem={(itemId) => onDeleteExecutionItem(selectedStage.id, itemId)}
+                          onUpdateItem={onUpdateExecutionItem}
+                          positionLabel="01"
+                          tone="current"
+                        />
+                      </section>
+                    ) : null}
+
+                    <section className="space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary/56">
+                          后续事项
+                        </p>
+                        <Badge variant="outline">{`${followUpItems.length} 条待接续`}</Badge>
+                      </div>
+                      {followUpItems.length > 0 ? (
+                        <DndContext
+                          collisionDetection={closestCenter}
+                          onDragEnd={handleExecutionItemDragEnd}
+                          sensors={sensors}
+                        >
+                          <SortableContext
+                            items={followUpItems.map((item) => item.id)}
+                            strategy={verticalListSortingStrategy}
+                          >
+                            <div className="space-y-3">
+                              {followUpItems.map((item, index) => (
+                                <SortableExecutionItemCard
+                                  item={item}
+                                  key={item.id}
+                                  onDeleteItem={(itemId) =>
+                                    onDeleteExecutionItem(selectedStage.id, itemId)
+                                  }
+                                  onSetNowItem={(itemId) =>
+                                    onSetNowExecutionItem(selectedStage.id, itemId)
+                                  }
+                                  onUpdateItem={onUpdateExecutionItem}
+                                  positionLabel={`${index + 2}`.padStart(2, '0')}
+                                />
+                              ))}
+                            </div>
+                          </SortableContext>
+                        </DndContext>
+                      ) : null}
+                    </section>
+
+                    <section className="rounded-[22px] border border-dashed border-primary/20 bg-[#f7f2e8] p-4">
+                      <div className="flex flex-col gap-3 sm:flex-row">
+                        <Input
+                          className={cn(inputClassName, 'bg-white')}
+                          onChange={(event) => setNewExecutionItemTitle(event.target.value)}
+                          onKeyDown={(event) =>
+                            handleCreateInputKeyDown(event, handleCreateExecutionItem)
+                          }
+                          placeholder={`新增一条${settings.itemLabel}`}
+                          value={newExecutionItemTitle}
+                        />
+                        <Button className="rounded-full" onClick={handleCreateExecutionItem} type="button">
+                          <Plus className="h-4 w-4" />
+                          添加事项
+                        </Button>
+                      </div>
+                    </section>
+                  </div>
+                ) : (
+                  <EmptyHint
+                    description={
+                      editorTask
+                        ? `这个${settings.taskLabel}还没有可编辑的${settings.stageLabel}。先在左侧创建一个。`
+                        : '先从主页面选择一个任务，再进入结构编辑。'
+                    }
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
-function ContextBadge({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[20px] border border-border/70 bg-[#f8f4eb] px-4 py-3">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary/56">{label}</p>
-      <p className="mt-2 text-sm leading-7 text-primary">{value}</p>
-    </div>
-  )
-}
-
-function InlineCreateRow({
-  value,
-  placeholder,
-  onChange,
-  onAction,
-  actionLabel,
+function TaskOverviewCard({
+  task,
+  currentTaskId,
+  stages,
+  executionItems,
+  progressLogs,
+  settings,
+  isThreeLevel,
+  onUpdateTask,
+  onOpenEditor,
+  onActivateTask,
+  onDeleteTask,
 }: {
-  value: string
-  placeholder: string
-  onChange: (value: string) => void
-  onAction: () => void
-  actionLabel: string
+  task: Task
+  currentTaskId?: string
+  stages: Stage[]
+  executionItems: ExecutionItem[]
+  progressLogs: ProgressLog[]
+  settings: WorkspaceSettings
+  isThreeLevel: boolean
+  onUpdateTask: (taskId: string, patch: Partial<Task>) => void
+  onOpenEditor: (taskId: string) => void
+  onActivateTask: (taskId: string) => void
+  onDeleteTask: (taskId: string) => void
 }) {
+  const summary = summarizeTask(task, stages, executionItems, progressLogs)
+  const isCurrent = task.id === currentTaskId
+
   return (
-    <div className="flex flex-col gap-3 sm:flex-row">
-      <input
-        className={inputClassName}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        value={value}
-      />
-      <Button className="rounded-full px-5 sm:self-start" onClick={onAction} type="button">
-        <Plus className="h-4 w-4" />
-        {actionLabel}
-      </Button>
+    <div
+      className={cn(
+        'rounded-[26px] border p-4 shadow-[0_14px_34px_rgba(74,64,52,0.06)] transition',
+        isCurrent
+          ? 'border-primary/18 bg-[linear-gradient(180deg,rgba(245,249,238,0.95),rgba(240,246,231,0.88))]'
+          : 'border-border/70 bg-[#fdfcf8]',
+      )}
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-2">
+            <Input
+              className={cn(
+                inputClassName,
+                'h-auto border-0 bg-transparent px-0 py-0 text-base font-semibold shadow-none focus-visible:ring-0',
+              )}
+              onChange={(event) => onUpdateTask(task.id, { name: event.target.value })}
+              onKeyDown={handleEditInputKeyDown}
+              value={task.name}
+            />
+          </div>
+          <Button
+            className="rounded-full"
+            onClick={() => onDeleteTask(task.id)}
+            size="icon"
+            type="button"
+            variant="ghost"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span className="sr-only">删除任务</span>
+          </Button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <MiniMeta
+            label={isThreeLevel ? settings.stageLabel : '承接层'}
+            value={`${summary.stageCount} 个`}
+          />
+          <MiniMeta
+            label={settings.itemLabel}
+            value={`${summary.itemCount} 条`}
+          />
+          <MiniMeta
+            label="进展记录"
+            value={`${summary.progressCount} 条`}
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button className="rounded-full" onClick={() => onOpenEditor(task.id)} type="button">
+            <PencilLine className="h-4 w-4" />
+            编辑结构
+          </Button>
+          {!isCurrent && (
+            <Button
+              className="rounded-full"
+              onClick={() => onActivateTask(task.id)}
+              type="button"
+              variant="outline"
+            >
+              设为当前
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function MiniMeta({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[20px] border border-white/80 bg-white/78 px-3 py-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary/56">{label}</p>
+      <p className="mt-2 text-sm leading-6 text-primary">{value}</p>
     </div>
   )
 }
@@ -696,41 +880,131 @@ function ModeCard({
   )
 }
 
-function SectionBlock({
-  index,
-  title,
-  description,
-  children,
+function StageCard({
+  stage,
+  settings,
+  isThreeLevel,
+  isSelected,
+  totalStageCount,
+  onSelectStage,
+  onUpdateStage,
+  onActivateStage,
+  onDeleteStage,
+  dragHandleProps,
 }: {
-  index: string
-  title: string
-  description: string
-  children: ReactNode
+  stage: Stage
+  settings: WorkspaceSettings
+  isThreeLevel: boolean
+  isSelected: boolean
+  totalStageCount: number
+  onSelectStage: () => void
+  onUpdateStage: (title: string) => void
+  onActivateStage: () => void
+  onDeleteStage: () => void
+  dragHandleProps?: ButtonHTMLAttributes<HTMLButtonElement>
 }) {
   return (
-    <section className="rounded-[26px] border border-border/70 bg-[#fcfaf5] p-5 sm:p-6">
-      <div className="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 text-primary">
-            <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-foreground">
-              {index}
-            </span>
-            <h3 className="text-lg font-semibold text-primary">{title}</h3>
+    <div
+      onClick={onSelectStage}
+      className={cn(
+        'cursor-pointer rounded-[22px] border p-4 transition',
+        isSelected
+          ? 'border-primary/24 bg-[#f4f8ed] shadow-[0_14px_30px_rgba(74,64,52,0.08)] ring-1 ring-primary/14'
+          : 'border-white/70 bg-white/70 hover:border-primary/14',
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {stage.active && <Badge variant="success">{`当前${settings.stageLabel}`}</Badge>}
+      </div>
+
+      <div className="mt-3 space-y-3">
+        <Input
+          className={cn(inputClassName, 'bg-white')}
+          disabled={!isThreeLevel && totalStageCount > 0}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          onChange={(event) => onUpdateStage(event.target.value)}
+          onKeyDown={handleEditInputKeyDown}
+          onFocus={onSelectStage}
+          value={stage.title}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2">
+          {!stage.active && isThreeLevel && (
+            <Button className="rounded-full" onClick={(event) => {
+              event.stopPropagation()
+              onActivateStage()
+            }} size="sm" type="button" variant="outline">
+              设为当前
+            </Button>
+          )}
+          {isThreeLevel && (
+            <Button
+              className="rounded-full"
+              disabled={totalStageCount <= 1}
+              onClick={(event) => {
+                event.stopPropagation()
+                onDeleteStage()
+              }}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              删除
+            </Button>
+          )}
           </div>
-          <p className="max-w-3xl text-sm leading-7 text-muted-foreground">{description}</p>
+          {isThreeLevel && (
+            <button
+              className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2 py-1 text-xs text-muted-foreground transition hover:text-primary"
+              onClick={(event) => event.stopPropagation()}
+              type="button"
+              {...dragHandleProps}
+            >
+              <GripVertical className="h-3.5 w-3.5" />
+              拖拽排序
+            </button>
+          )}
         </div>
       </div>
-      <div className="mt-5 space-y-4">{children}</div>
-    </section>
+    </div>
+  )
+}
+
+function SortableStageCard(props: Parameters<typeof StageCard>[0]) {
+  const { stage } = props
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: stage.id,
+  })
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
+      className={cn(isDragging && 'opacity-75')}
+    >
+      <StageCard
+        {...props}
+        dragHandleProps={{
+          ...attributes,
+          ...listeners,
+        }}
+      />
+    </div>
   )
 }
 
 interface ExecutionItemCardProps {
   item: ExecutionItem
   positionLabel: string
+  tone: 'current' | 'followUp'
   onUpdateItem: (
     itemId: string,
-    patch: Partial<Pick<ExecutionItem, 'title' | 'plannedAt'>>,
+    patch: Partial<Pick<ExecutionItem, 'title' | 'remark'>>,
   ) => void
   onDeleteItem: (itemId: string) => void
 }
@@ -738,40 +1012,31 @@ interface ExecutionItemCardProps {
 function ExecutionItemCard({
   item,
   positionLabel,
+  tone,
   onUpdateItem,
   onDeleteItem,
 }: ExecutionItemCardProps) {
   return (
-    <div className="rounded-[24px] border border-emerald-200 bg-emerald-50/70 p-4">
+    <div
+      className={cn(
+        'rounded-[24px] border p-4',
+        tone === 'current'
+          ? 'border-emerald-200 bg-emerald-50/70'
+          : 'border-border/70 bg-[#fcfaf5]',
+      )}
+    >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs uppercase tracking-[0.18em] text-emerald-700/80">
+          <span
+            className={cn(
+              'text-xs uppercase tracking-[0.18em]',
+              tone === 'current' ? 'text-emerald-700/80' : 'text-primary/56',
+            )}
+          >
             {positionLabel}
           </span>
-          {item.isNow && <Badge variant="success">现在就做这件事情</Badge>}
+          {item.isNow && <Badge variant="success">当前事项</Badge>}
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-1 text-xs text-emerald-700">
-          <GripVertical className="h-3.5 w-3.5" />
-          固定首位
-        </span>
-      </div>
-      <div className="grid gap-3">
-        <input
-          className={cn(inputClassName, 'bg-white')}
-          onChange={(event) => onUpdateItem(item.id, { title: event.target.value })}
-          value={item.title}
-        />
-        <Field>
-          <FieldLabel>计划时间</FieldLabel>
-          <input
-            className={cn(inputClassName, 'bg-white')}
-            onChange={(event) => onUpdateItem(item.id, { plannedAt: event.target.value })}
-            type="datetime-local"
-            value={item.plannedAt ?? ''}
-          />
-        </Field>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
         <Button
           className="rounded-full"
           onClick={() => onDeleteItem(item.id)}
@@ -783,12 +1048,28 @@ function ExecutionItemCard({
           删除
         </Button>
       </div>
+      <div className="grid gap-3">
+        <Input
+          className={cn(inputClassName, 'bg-white')}
+          onChange={(event) => onUpdateItem(item.id, { title: event.target.value })}
+          onKeyDown={handleEditInputKeyDown}
+          value={item.title}
+        />
+        <div className="grid gap-3 sm:grid-cols-[140px_minmax(0,1fr)]">
+          <Input
+            className={cn(inputClassName, 'bg-white')}
+            onChange={(event) => onUpdateItem(item.id, { remark: event.target.value })}
+            onKeyDown={handleEditInputKeyDown}
+            placeholder="填写备注"
+            value={item.remark ?? ''}
+          />
+          <p className="text-sm leading-7 text-muted-foreground">
+            这里用来补充动作标准、注意点或这条事项的简短说明。
+          </p>
+        </div>
+      </div>
     </div>
   )
-}
-
-interface SortableExecutionItemCardProps extends ExecutionItemCardProps {
-  onSetNowItem: (itemId: string) => void
 }
 
 function SortableExecutionItemCard({
@@ -797,77 +1078,75 @@ function SortableExecutionItemCard({
   onUpdateItem,
   onDeleteItem,
   onSetNowItem,
-}: SortableExecutionItemCardProps) {
+}: Omit<ExecutionItemCardProps, 'tone'> & {
+  onSetNowItem: (itemId: string) => void
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   })
 
   return (
     <div
-      className={cn(
-        'rounded-[22px] border border-border/70 bg-white/86 p-4 transition',
-        isDragging && 'opacity-60',
-      )}
       ref={setNodeRef}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
       }}
+      className={cn(isDragging && 'opacity-70')}
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-          {positionLabel}
-        </span>
-        <Button
-          className="rounded-full text-muted-foreground"
-          size="sm"
-          type="button"
-          variant="ghost"
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical className="h-3.5 w-3.5" />
-          拖动排序
-        </Button>
-      </div>
-
-      <div className="grid gap-3">
-        <input
-          className={inputClassName}
-          onChange={(event) => onUpdateItem(item.id, { title: event.target.value })}
-          value={item.title}
-        />
-        <Field>
-          <FieldLabel>计划时间</FieldLabel>
-          <input
-            className={inputClassName}
-            onChange={(event) => onUpdateItem(item.id, { plannedAt: event.target.value })}
-            type="datetime-local"
-            value={item.plannedAt ?? ''}
+      <div className="rounded-[24px] border border-border/70 bg-[#fcfaf5] p-4 shadow-[0_10px_24px_rgba(74,64,52,0.04)]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs uppercase tracking-[0.18em] text-primary/56">
+              {positionLabel}
+            </span>
+            <button
+              className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-1 text-xs text-muted-foreground transition hover:text-primary"
+              type="button"
+              {...attributes}
+              {...listeners}
+            >
+              <GripVertical className="h-3.5 w-3.5" />
+              拖拽排序
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              className="rounded-full"
+              onClick={() => onSetNowItem(item.id)}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              设为当前
+            </Button>
+            <Button
+              className="rounded-full"
+              onClick={() => onDeleteItem(item.id)}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              删除
+            </Button>
+          </div>
+        </div>
+        <div className="grid gap-3">
+          <Input
+            className={cn(inputClassName, 'bg-white')}
+            onChange={(event) => onUpdateItem(item.id, { title: event.target.value })}
+            onKeyDown={handleEditInputKeyDown}
+            value={item.title}
           />
-        </Field>
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button
-          className="rounded-full"
-          onClick={() => onSetNowItem(item.id)}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          设为现在就做这件事情
-        </Button>
-        <Button
-          className="rounded-full"
-          onClick={() => onDeleteItem(item.id)}
-          size="sm"
-          type="button"
-          variant="ghost"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          删除
-        </Button>
+          <Input
+            className={cn(inputClassName, 'bg-white')}
+            onChange={(event) => onUpdateItem(item.id, { remark: event.target.value })}
+            onKeyDown={handleEditInputKeyDown}
+            placeholder="填写备注"
+            value={item.remark ?? ''}
+          />
+        </div>
       </div>
     </div>
   )

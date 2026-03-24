@@ -1,7 +1,6 @@
-import { type FormEvent, useId } from 'react'
+import { type FormEvent, useId, useState } from 'react'
 import { CalendarIcon, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -9,7 +8,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -65,11 +63,12 @@ function formatDateButtonLabel(value: string) {
 interface ProgressEntryDialogProps {
   open: boolean
   settings: WorkspaceSettings
-  currentTask?: Task
-  currentStage?: Stage
-  nowItem?: ExecutionItem
+  boundTask?: Task
+  boundStage?: Stage
+  boundItem?: ExecutionItem
   draft: ProgressDraft
   isEditing: boolean
+  allowCompleteImmediateAction?: boolean
   onChange: (patch: Partial<ProgressDraft>) => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   onClose: () => void
@@ -79,11 +78,12 @@ interface ProgressEntryDialogProps {
 export function ProgressEntryDialog({
   open,
   settings,
-  currentTask,
-  currentStage,
-  nowItem,
+  boundTask,
+  boundStage,
+  boundItem,
   draft,
   isEditing,
+  allowCompleteImmediateAction = false,
   onChange,
   onSubmit,
   onClose,
@@ -94,8 +94,11 @@ export function ProgressEntryDialog({
   const dateId = useId()
   const contextTypeId = useId()
   const remarkId = useId()
-  const hasCurrentChain = Boolean(currentTask)
+  const hasCurrentChain = Boolean(boundTask)
   const shouldShowStage = settings.hierarchyMode === 'three_level'
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false)
+  const fieldClassName =
+    'rounded-[20px] border-border/80 bg-white/80 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-primary/10'
 
   return (
     <Dialog
@@ -109,24 +112,11 @@ export function ProgressEntryDialog({
       <DialogContent showCloseButton={false}>
         <DialogHeader className="space-y-4 px-6 pb-4 pt-6">
           <div className="flex items-start justify-between gap-3">
-            <div className="space-y-2">
-              <p className="text-xs uppercase tracking-[0.22em] text-primary/50">进展记录</p>
-              <DialogTitle className="font-display text-3xl leading-tight">
-                {isEditing ? '编辑进展记录' : '记录本次进展'}
-              </DialogTitle>
-            </div>
+            <DialogTitle className="font-display text-3xl leading-tight">
+              {isEditing ? '编辑进展记录' : '记录本次进展'}
+            </DialogTitle>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {currentTask && (
-                <Badge className="border-primary/15 bg-[#f8f5ee] text-primary/70" variant="outline">
-                  {`${settings.taskLabel}：${currentTask.name}`}
-                </Badge>
-              )}
-              {shouldShowStage && currentStage && (
-                <Badge className="border-primary/15 bg-[#f8f5ee] text-primary/70" variant="outline">
-                  {`${settings.stageLabel}：${currentStage.title}`}
-                </Badge>
-              )}
               <DialogClose asChild>
                 <Button aria-label="关闭" className="rounded-full" size="icon" type="button" variant="ghost">
                   <X className="h-4 w-4" />
@@ -134,14 +124,24 @@ export function ProgressEntryDialog({
               </DialogClose>
             </div>
           </div>
-          <DialogDescription className="text-sm leading-7 text-muted-foreground">
-            这里不记录你花了多久，只记录你究竟把哪件事往前推了一步。
-          </DialogDescription>
         </DialogHeader>
 
         <div className="px-6 pb-6">
           {hasCurrentChain ? (
             <form className="space-y-5" onSubmit={onSubmit}>
+              <div className="flex flex-wrap items-center gap-2">
+                {boundTask && (
+                  <div className="rounded-full border border-primary/10 bg-[#f6f1e8] px-3 py-1 text-xs font-semibold text-primary/72">
+                    {boundTask.name}
+                  </div>
+                )}
+                {shouldShowStage && boundStage && (
+                  <div className="rounded-full border border-primary/10 bg-white px-3 py-1 text-xs font-medium text-muted-foreground">
+                    {boundStage.title}
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-2">
                 <Label
                   className="block text-xs font-semibold uppercase tracking-[0.18em] text-primary/52"
@@ -150,12 +150,13 @@ export function ProgressEntryDialog({
                   进展内容
                 </Label>
                 <Textarea
-                  className="min-h-[124px] rounded-[20px] border-border/80 bg-white/80 px-4 py-3 text-sm text-foreground outline-none transition focus-visible:border-primary/50 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-primary/10"
+                  autoFocus
+                  className={cn('min-h-[124px] px-4 py-3', fieldClassName)}
                   id={noteId}
                   onChange={(event) => onChange({ note: event.target.value })}
                   placeholder={
-                    nowItem?.title
-                      ? `默认会从“现在就做这件事情”开始：${nowItem.title}`
+                    boundItem?.title
+                      ? `默认会从当前事项开始：${boundItem.title}`
                       : `例如：把当前${settings.taskLabel}${shouldShowStage ? `里的当前${settings.stageLabel}` : ''}真正往前推进了一步`
                   }
                   required
@@ -165,37 +166,24 @@ export function ProgressEntryDialog({
 
               {!isEditing && (
                 <div className="space-y-3 rounded-[22px] border border-border/70 bg-[#f9f5ed] p-4">
-                  {nowItem ? (
-                    <>
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium text-primary">当前执行入口</p>
-                        <p className="text-sm leading-7 text-primary/78">{nowItem.title}</p>
-                      </div>
-                      <div className="flex items-start gap-3">
-                        <Checkbox
-                          checked={draft.completeImmediateAction}
-                          className="mt-1"
-                          id={completeNowItemId}
-                          onCheckedChange={(checked) =>
-                            onChange({ completeImmediateAction: checked === true })
-                          }
-                        />
-                        <Label
-                          className="text-sm leading-7 text-primary"
-                          htmlFor={completeNowItemId}
-                        >
-                          这条“现在就做这件事情”已经完成
-                        </Label>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-sm leading-7 text-primary/78">
-                      当前还没有选中的“现在就做这件事情”。这次记录会挂到当前
-                      {settings.taskLabel}
-                      {shouldShowStage && ` / ${settings.stageLabel}`}
-                      上，但不会关联到某条具体{settings.itemLabel}。
-                    </p>
-                  )}
+                  {boundItem && allowCompleteImmediateAction ? (
+                    <div className="flex items-start gap-3">
+                      <Checkbox
+                        checked={draft.completeImmediateAction}
+                        className="mt-1"
+                        id={completeNowItemId}
+                        onCheckedChange={(checked) =>
+                          onChange({ completeImmediateAction: checked === true })
+                        }
+                      />
+                      <Label
+                        className="text-sm leading-7 text-primary"
+                        htmlFor={completeNowItemId}
+                      >
+                        这条“现在就做这件事情”已经完成
+                      </Label>
+                    </div>
+                  ) : null}
                 </div>
               )}
 
@@ -207,11 +195,12 @@ export function ProgressEntryDialog({
                   >
                     日期
                   </Label>
-                  <Popover>
+                  <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
                     <PopoverTrigger asChild>
                       <Button
                         className={cn(
-                          'h-auto w-full justify-between rounded-[20px] border border-border/80 bg-white/80 px-4 py-3 text-sm font-normal text-foreground outline-none transition hover:bg-white focus-visible:border-primary/50 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-primary/10',
+                          'h-auto w-full justify-between px-4 py-3 font-normal hover:bg-white',
+                          fieldClassName,
                           !draft.date && 'text-muted-foreground',
                         )}
                         id={dateId}
@@ -236,6 +225,7 @@ export function ProgressEntryDialog({
                             date: nextDate,
                             contextType: inferContextType(nextDate),
                           })
+                          setIsDatePickerOpen(false)
                         }}
                         selected={parseDateValue(draft.date)}
                       />
@@ -259,7 +249,7 @@ export function ProgressEntryDialog({
                     value={draft.contextType}
                   >
                     <SelectTrigger
-                      className="h-auto rounded-[20px] border-border/80 bg-white/80 px-4 py-3 text-sm text-foreground outline-none transition focus-visible:border-primary/50 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-primary/10"
+                      className={cn('h-auto px-4 py-3', fieldClassName)}
                       id={contextTypeId}
                     >
                       <SelectValue />
@@ -280,7 +270,7 @@ export function ProgressEntryDialog({
                   备注
                 </Label>
                 <Textarea
-                  className="min-h-[96px] rounded-[20px] border-border/80 bg-white/80 px-4 py-3 text-sm text-foreground outline-none transition focus-visible:border-primary/50 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-primary/10"
+                  className={cn('min-h-[96px] px-4 py-3', fieldClassName)}
                   id={remarkId}
                   onChange={(event) => onChange({ remark: event.target.value })}
                   placeholder="可选。只在需要补充背景、卡点或上下文时再写。"

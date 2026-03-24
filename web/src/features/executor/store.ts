@@ -69,8 +69,6 @@ export interface WeeklyStats {
   totalCount: number
   weekdayCount: number
   weekendCount: number
-  statusText: string
-  statusVariant: 'success' | 'warning' | 'destructive'
 }
 
 export interface ProgressBreakdownStats {
@@ -371,7 +369,7 @@ function sanitizeExecutionItems(
       taskId,
       stageId,
       title: readString(item.title)?.trim() || '未命名执行事项',
-      plannedAt: readString(item.plannedAt)?.trim() || undefined,
+      remark: readString(item.remark)?.trim() || readString(item.plannedAt)?.trim() || undefined,
       isNow: readBoolean(item.isNow) === true,
       order: readNumber(item.order) ?? index + 1,
       createdAt: readString(item.createdAt) ?? timestamp,
@@ -959,32 +957,10 @@ export function getWeeklyStats(progressLogs: ProgressLog[]): WeeklyStats {
 
   const { totalCount, weekdayCount, weekendCount } = getProgressBreakdown(currentWeekLogs)
 
-  if (totalCount >= 3 && weekdayCount >= weekendCount) {
-    return {
-      totalCount,
-      weekdayCount,
-      weekendCount,
-      statusText: '本周状态正常',
-      statusVariant: 'success',
-    }
-  }
-
-  if (totalCount > 0 && weekendCount > weekdayCount) {
-    return {
-      totalCount,
-      weekdayCount,
-      weekendCount,
-      statusText: '本周更依赖周末',
-      statusVariant: 'warning',
-    }
-  }
-
   return {
     totalCount,
     weekdayCount,
     weekendCount,
-    statusText: '本周触达不足',
-    statusVariant: 'destructive',
   }
 }
 
